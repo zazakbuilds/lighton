@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,-ap
 .tile.warn{background:var(--warnbg);border-color:var(--warn)}.tile.warn .v{color:#c27400}
 .tile.crit{background:var(--redbg);border-color:var(--red)}.tile.crit .v{color:var(--red)}
 .tile.big{grid-column:span 2}
-.tile svg{display:block;width:100%;height:44px;margin-top:8px;color:#b0b8c1}.tile.warn svg{color:var(--warn)}.tile.crit svg{color:var(--red)}
+.tile canvas{display:block;width:100%;height:64px;margin-top:10px}
 .row2{display:grid;align-items:start;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
 .card{border:1px solid var(--line);border-radius:20px;padding:18px 20px}
 .card h3{margin:0 0 10px;font-size:16px;font-weight:800}
@@ -170,8 +170,8 @@ function ingest(d,raw){
  if(d.lapEvent)markLap(now,'신호');delete d.lapEvent;
  if(d.glat!=null&&d.glon!=null)gpsFix(d.glat,d.glon,now);
  Object.assign(S.cur,d);S.last=now;S.frames++;
- for(const [k,v] of Object.entries(d)){const h=S.hist[k];if(h){h.push([now,v]);if(h.length>600)h.shift()}}
- if(S.cur.vmax!=null&&S.cur.vmin!=null){const dl=(S.cur.vmax-S.cur.vmin)*1000;S.cur.delta=dl;S.hist.delta.push([now,dl]);if(S.hist.delta.length>600)S.hist.delta.shift()}
+ for(const [k,v] of Object.entries(d)){const h=S.hist[k];if(h){h.push([now,v]);if(h.length>3000)h.shift()}}
+ if(S.cur.vmax!=null&&S.cur.vmin!=null){const dl=(S.cur.vmax-S.cur.vmin)*1000;S.cur.delta=dl;S.hist.delta.push([now,dl]);if(S.hist.delta.length>3000)S.hist.delta.shift()}
  S.rec.push({t:new Date(now).toISOString(),...d});if(S.rec.length>200000)S.rec.shift();
  broadcast();
 }
@@ -196,12 +196,51 @@ function alerts(){
 }
 const fmt=(v,dp)=>v==null||!Number.isFinite(v)?'—':(+v).toFixed(dp);
 
-/* ---------- 그래프 ---------- */
-function spark(key,win=300){
- const h=(S.hist[key]||[]).filter(p=>p[0]>=Date.now()-win*1000);if(h.length<2)return '<svg viewBox="0 0 100 44" preserveAspectRatio="none"></svg>';
- const now=Date.now(),t0=Math.max(now-win*1000,h[0][0]),span=Math.max(1,now-t0),vs=h.map(p=>p[1]),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
- const pts=h.map(p=>`${((p[0]-t0)/span*100).toFixed(2)},${(40-(p[1]-mn)/r*36).toFixed(2)}`).join(' ');
- return `<svg viewBox="0 0 100 44" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+/* ---------- 그래프 (Reboot Link 방식: canvas · 고정 시간 창 · 고정 세로 범위 · 기준선 · 픽셀마다 최소/최대) ---------- */
+const WIN_MS=120000;           // 가로: 지난 2분 → 지금
+const GAP_MS=2500;             // 이보다 오래 비면 선을 끊음
+// 세로 범위: r=[아래,위] 고정(벗어나면 그만큼만 넓힘), m=자동일 때 최소 폭(잡음이 화면을 채우지 않게)
+const RANGE={soc:{r:[0,100]},vmin:{r:[3.0,4.25]},delta:{r:[0,250]},tmax:{r:[20,65]},vinv:{m:20},spd:{r:[0,100]},lat:{r:[-2,2]},brk:{r:[0,50]},
+ cte:{r:[0,1]},loc:{r:[0,0.6]},cones:{r:[0,30]},ping:{r:[0,500]},cpu:{r:[0,100]},ctemp:{r:[30,100]}};
+const COL={line:'#8b95a1',grid:'#e5e8eb',text:'#8b95a1',warn:'#fe9800',crit:'#f04452'};
+function drawCh(cv,k,lv,dp){
+ const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;
+ const dpr=devicePixelRatio||1,W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+ if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+ const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);
+ const w=r.width,h=r.height,R=40,Tp=6,B=16,pw=w-R,ph=h-Tp-B;x.clearRect(0,0,w,h);
+ const now=Date.now(),t0=now-WIN_MS,hs=S.hist[k]||[];
+ let i0=hs.length;while(i0>0&&hs[i0-1][0]>=t0)i0--;if(i0>0)i0--;
+ // 세로 범위
+ const rg=RANGE[k]||{m:1};let lo,hi;
+ if(rg.r){[lo,hi]=rg.r}else{lo=Infinity;hi=-Infinity}
+ for(let i=i0;i<hs.length;i++){const v=hs[i][1];if(v<lo)lo=v;if(v>hi)hi=v}
+ if(!rg.r){if(!Number.isFinite(lo)){lo=0;hi=1}const m=rg.m||1;if(hi-lo<m){const c=(hi+lo)/2;lo=c-m/2;hi=c+m/2}}
+ const th=cfg.thr[k];if(th&&rg.r){lo=Math.min(lo,th[0],th[1]);hi=Math.max(hi,th[0],th[1])}
+ const X=t=>(t-t0)/WIN_MS*pw,Y=v=>Tp+(1-(v-lo)/(hi-lo||1))*ph;
+ // 눈금(가로 30초마다) · 위아래 선
+ x.lineWidth=1;x.strokeStyle=COL.grid;x.beginPath();
+ for(let q=0;q<=4;q++){const gx=Math.round(q/4*pw)+.5;x.moveTo(gx,Tp);x.lineTo(gx,Tp+ph)}
+ x.moveTo(0,Math.round(Tp)+.5);x.lineTo(pw,Math.round(Tp)+.5);x.moveTo(0,Math.round(Tp+ph)+.5);x.lineTo(pw,Math.round(Tp+ph)+.5);x.stroke();
+ x.font='11px Pretendard,system-ui,sans-serif';x.fillStyle=COL.text;x.textBaseline='top';
+ x.textAlign='left';x.fillText('−2분',0,Tp+ph+3);x.textAlign='right';x.fillText('지금',pw,Tp+ph+3);
+ const nd=Math.abs(hi-lo)<2?2:Math.abs(hi-lo)<20?1:0,lab=v=>(+v).toFixed(Math.max(nd,0));
+ x.textAlign='left';x.textBaseline='middle';x.fillText(lab(hi),pw+6,Tp+4);x.fillText(lab(lo),pw+6,Tp+ph-4);
+ // 경고 기준선(주의 · 위험)
+ if(th){[[th[0],COL.warn],[th[1],COL.crit]].forEach(([v,c])=>{if(v<lo||v>hi)return;const y=Math.round(Y(v))+.5;x.strokeStyle=c;x.globalAlpha=.55;x.setLineDash([4,4]);x.beginPath();x.moveTo(0,y);x.lineTo(pw,y);x.stroke();x.setLineDash([]);x.globalAlpha=1})}
+ if(hs.length-i0<1){x.fillStyle=COL.text;x.textAlign='center';x.fillText('값이 들어오면 그려져요',pw/2,Tp+ph/2);return}
+ // 선: 픽셀 칸마다 최소/최대를 모아 그림(점이 많아도 가볍게), 오래 비면 끊음
+ x.save();x.beginPath();x.rect(0,0,pw,h);x.clip();
+ x.strokeStyle=lv==='crit'?COL.crit:lv==='warn'?COL.warn:COL.line;x.lineWidth=1.6;x.lineJoin='round';x.beginPath();
+ let pen=false,cx=null,mn=0,mx=0,lastY=0,prevT=null;
+ const flush=()=>{if(cx==null)return;const a=Y(mx),b=Y(mn);if(!pen){x.moveTo(cx,lastY=b);pen=true}else x.lineTo(cx,lastY=b);if(a!==b){x.lineTo(cx,a);x.lineTo(cx,lastY)}};
+ for(let i=i0;i<hs.length;i++){const [t,v]=hs[i];if(!Number.isFinite(v))continue;
+  if(prevT!=null&&t-prevT>GAP_MS){flush();cx=null;pen=false}prevT=t;
+  const px=Math.max(-1,Math.floor(X(t)));
+  if(px!==cx){flush();cx=px;mn=mx=v}else{if(v<mn)mn=v;if(v>mx)mx=v}}
+ flush();x.stroke();
+ const lt=hs[hs.length-1];if(now-lt[0]<GAP_MS){x.fillStyle=x.strokeStyle;x.beginPath();x.arc(X(lt[0]),Y(lt[1]),2.6,0,7);x.fill()}
+ x.restore();
 }
 
 /* ---------- 랩 ---------- */
@@ -268,53 +307,43 @@ function checks(){
   it('배터리 (SoC·셀)',c.soc==null&&c.vmin==null?null:!lv('soc')&&!lv('vmin')&&!lv('tmax'),c.soc==null?'정보 없음':`${fmt(c.soc,0)}% · ${fmt(c.vmin,3)} V`)
  ];
 }
-function vAuto(){
+function autoTop(){
  const c=S.cur,ck=checks(),go=ck.every(x=>x.ok===true),nBad=ck.filter(x=>x.ok===false).length,nUnk=ck.filter(x=>x.ok==null).length;
  const st=c.as==null?-1:c.as,drv=st===2;
- const ev=S.events.slice(-4).reverse().map(e=>`${new Date(e.t).toTimeString().slice(0,8)} → ${AS_NAMES[e.as]||e.as}`).join(' · ');
- const T=(k,l,u,dp)=>tile(k,l,fmt(c[k],dp),u,'',level(k,c[k]),false,k);
  return `<div class="as s${st}"><div><div class="note" style="margin:0 0 4px;${st===3?'color:#fff':''}">AS 상태${c.mission?` · 미션 <b>${esc(c.mission)}</b>`:''}</div><div class="st">${st<0?'정보 없음':esc(AS_NAMES[st]||st)}</div></div>
   <div class="meta"><div>EBS<b>${c.ebs==null?'—':c.ebs===1?'정상':'이상'}</b></div><div>RES<b>${c.res==null?'—':c.res===1?'연결':'끊김'}</b></div><div>속도<b>${fmt(c.spd,0)} km/h</b></div><div>SoC<b>${fmt(c.soc,0)}%</b></div></div></div>
  ${drv?'':`<div class="go ${go?'y':'n'}">${go?'출발 가능 · 모든 점검 통과':`출발 보류 · 이상 ${nBad}개${nUnk?` · 확인 못 함 ${nUnk}개`:''}`}</div>
  <section class="card" style="margin-bottom:12px"><h3>출발 전 점검</h3><div class="chk">${ck.map(x=>`<div class="${x.ok===true?'y':x.ok===false?'n':''}"><i>${x.ok===true?'✓':x.ok===false?'✕':'?'}</i><span>${esc(x.name)}<small>${esc(x.val)}</small></span></div>`).join('')}</div>
- <p class="note">"확인 못 함"은 차 컴퓨터가 그 값을 보내지 않는다는 뜻이에요. 모든 항목에 체크가 떠야 출발 가능으로 바뀌어요.</p></section>`}
- <div class="grid">${T('cte','경로 추종 오차','m',2)}${T('loc','위치추정 오차','m',2)}${T('cones','인식 콘','개',0)}${T('ping','통신 지연','ms',0)}${T('cpu','계산기 부하','%',0)}${T('ctemp','계산기 온도','°C',0)}${T('vmin','셀 최저 전압','V',3)}${T('tmax','배터리 최고 온도','°C',0)}</div>
- ${ev?`<p class="note">상태 변화: ${esc(ev)}</p>`:''}`;
+ <p class="note">"확인 못 함"은 차 컴퓨터가 그 값을 보내지 않는다는 뜻이에요. 모든 항목에 체크가 떠야 출발 가능으로 바뀌어요.</p></section>`}`;
 }
 
 /* ---------- 화면 ---------- */
-function tile(key,label,val,unit,sub,cls,big,sp){return `<div class="tile ${cls||''} ${big?'big':''}"><div class="l">${esc(label)}</div><div class="v">${val}<small>${esc(unit)}</small></div>${sub?`<div class="s">${sub}</div>`:''}${sp?spark(sp):''}</div>`}
-function vLive(){
- const c=S.cur,al=alerts(),st=staleSec();
- const top=al[0];
- const banner=top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">정상 · ${S.frames}프레임 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`;
+// 타일 목록: 모드마다 고정. 화면 틀은 한 번만 만들고 값·그래프만 바꿔 그림(깜빡임 없음)
+const TILES={
+ ev:[{k:'soc',l:'SoC',u:'%',dp:0},{k:'vmin',l:'셀 최저 전압',u:'V',dp:3,sub:c=>`최고 ${fmt(c.vmax,3)} V`},{k:'delta',l:'셀 편차',u:'mV',dp:0,sub:()=>'최고 − 최저'},{k:'tmax',l:'배터리 최고 온도',u:'°C',dp:0},
+  {k:'vinv',l:'인버터 전압',u:'V',dp:1},{k:'spd',l:'속도',u:'km/h',dp:0},{k:'lat',l:'횡가속도',u:'g',dp:2},{k:'brk',l:'브레이크',u:'bar',dp:1}],
+ auto:[{k:'cte',l:'경로 추종 오차',u:'m',dp:2},{k:'loc',l:'위치추정 오차',u:'m',dp:2},{k:'cones',l:'인식 콘',u:'개',dp:0},{k:'ping',l:'통신 지연',u:'ms',dp:0},
+  {k:'cpu',l:'계산기 부하',u:'%',dp:0},{k:'ctemp',l:'계산기 온도',u:'°C',dp:0},{k:'vmin',l:'셀 최저 전압',u:'V',dp:3},{k:'tmax',l:'배터리 최고 온도',u:'°C',dp:0}]
+};
+const tileHTML=t=>`<div class="tile" data-t="${t.k}"><div class="l">${esc(t.l)}</div><div class="v"><span>—</span><small>${esc(t.u)}</small></div>${t.sub?'<div class="s"></div>':''}<canvas data-ch="${t.k}"></canvas></div>`;
+function lapCard(){
  const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null,last=S.laps[S.laps.length-1];
- const running=S.lapStart!=null?(Date.now()-S.lapStart)/1000:null;
- const mid=cfg.mode==='auto'?vAuto():`<div class="grid">
-  ${tile('soc','SoC',fmt(c.soc,0),'%','',level('soc',c.soc),false,'soc')}
-  ${tile('vmin','셀 최저 전압',fmt(c.vmin,3),'V',`최고 ${fmt(c.vmax,3)} V`,level('vmin',c.vmin),false,'vmin')}
-  ${tile('delta','셀 편차',fmt(c.delta,0),'mV','최고 − 최저',level('delta',c.delta),false,'delta')}
-  ${tile('tmax','배터리 최고 온도',fmt(c.tmax,0),'°C','',level('tmax',c.tmax),false,'tmax')}
-  ${tile('vinv','인버터 전압',fmt(c.vinv,1),'V','','',false,'vinv')}
-  ${tile('spd','속도',fmt(c.spd,0),'km/h','','',false,'spd')}
-  ${tile('lat','횡가속도',fmt(c.lat,2),'g','','',false,'lat')}
-  ${tile('brk','브레이크',fmt(c.brk,1),'bar','','',false,'brk')}
- </div>`;
- return `${banner}
- ${mid}
- <div class="row2">
-  <section class="card"><h3>랩</h3>
+ return `<h3>랩</h3>
    <div class="laps"><button class="pri big" data-act="lap">랩 ● ${S.laps.length+(S.lapStart!=null?1:0)||1}</button>
-    <div><div class="note">현재 랩</div><div style="font-size:28px;font-weight:800;font-variant-numeric:tabular-nums" data-run>${fmtLap(running)}</div></div>
+    <div><div class="note">현재 랩</div><div style="font-size:28px;font-weight:800;font-variant-numeric:tabular-nums" data-run>${fmtLap(S.lapStart!=null?(Date.now()-S.lapStart)/1000:null)}</div></div>
     <div><div class="note">직전</div><div style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums">${fmtLap(last?.s)}</div></div>
     <div><div class="note">베스트</div><div style="font-size:22px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums">${fmtLap(best)}</div></div>
     <button data-act="lapReset" style="margin-left:auto">초기화</button></div>
-   <p class="note">${cfg.gate&&cfg.autoLap?'<b style="color:var(--blue)">GPS 자동 랩 켜짐</b> · 차가 파란 출발선을 지나면 자동으로 찍혀요. ':'GPS가 들어오면 아래 궤적에서 출발선을 지정해 자동으로 찍을 수 있어요. '}버튼이나 스페이스바로 직접 찍어도 돼요.</p>
-   ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th><th>방식</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td><td class="note">${esc(l.src||'')}</td></tr>`).join('')}</tbody></table>`:''}
-  </section>
-  <section class="card"><h3>트랙 · 자동 랩</h3>
-   ${trackSvg()}
-   <p class="note">${cfg.gate?'파란 선이 출발선, 점선이 진행 방향이에요. 궤적의 다른 곳을 누르면 옮겨져요.':S.trk.length>1?'궤적에서 출발선 위치를 눌러 주세요. 그 지점의 진행 방향에 수직으로 선이 생겨요.':''}</p>
+   <p class="note">${cfg.gate&&cfg.autoLap?'<b style="color:var(--blue)">GPS 자동 랩 켜짐</b> · 차가 파란 출발선을 지나면 자동으로 찍혀요. ':'GPS가 들어오면 오른쪽 궤적에서 출발선을 지정해 자동으로 찍을 수 있어요. '}버튼이나 스페이스바로 직접 찍어도 돼요.</p>
+   ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th><th>방식</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td><td class="note">${esc(l.src||'')}</td></tr>`).join('')}</tbody></table>`:''}`;
+}
+function vLive(){
+ return `<div id="rBan"></div><div id="rTop"></div>
+ <div class="grid">${TILES[cfg.mode].map(tileHTML).join('')}</div><p class="note" id="rEv"></p>
+ <div class="row2">
+  <section class="card" id="rLap"></section>
+  <section class="card"><h3>트랙 · 자동 랩</h3><div id="rTrk"></div>
+   <p class="note">${cfg.gate?'파란 선이 출발선, 점선이 진행 방향이에요. 궤적의 다른 곳을 누르면 옮겨져요.':'궤적에서 출발선 위치를 눌러 주세요. 그 지점의 진행 방향에 수직으로 선이 생겨요.'}</p>
    <div class="laps" style="margin-top:8px">
     <button data-act="gateHere">지금 차 위치를 출발선으로</button>
     ${cfg.gate?`<button data-act="autoLap">${cfg.autoLap?'자동 랩 끄기':'자동 랩 켜기'}</button><button data-act="gateClear">출발선 지우기</button>`:''}
@@ -322,8 +351,25 @@ function vLive(){
     <label class="note" style="display:flex;align-items:center;gap:6px">최소 랩 <input type="number" min="3" max="600" step="1" data-ml value="${cfg.minLap}" style="width:64px"> 초</label>
    </div>
   </section>
-  <section class="card"><h3>수신 원본</h3><pre class="log" id="rawlog">${esc(S.raw.slice(-60).join('\n'))||'수신기를 연결하거나 데모를 켜세요.'}</pre></section>
+  <section class="card"><h3>수신 원본</h3><pre class="log" id="rawlog"></pre></section>
  </div>`;
+}
+// 바뀐 부분만 다시 씀
+const put=(el,html)=>{if(el&&el._h!==html){el._h=html;el.innerHTML=html}};
+let trkAt=0,rawN=-1;
+function update(){
+ if(view!=='live')return;
+ const c=S.cur,al=alerts(),st=staleSec(),top=al[0];
+ put($('#rBan'),top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">정상 · ${S.frames}프레임 · ${st<1?'방금':Math.floor(st)+'초 전'} 수신</div>`);
+ put($('#rTop'),cfg.mode==='auto'?autoTop():'');
+ TILES[cfg.mode].forEach(t=>{const el=$(`[data-t="${t.k}"]`);if(!el)return;const lv=level(t.k,c[t.k]);
+  el.className='tile '+lv;el.querySelector('.v span').textContent=fmt(c[t.k],t.dp);
+  if(t.sub)el.querySelector('.s').textContent=t.sub(c);drawCh(el.querySelector('canvas'),t.k,lv,t.dp)});
+ const ev=cfg.mode==='auto'?S.events.slice(-4).reverse().map(e=>`${new Date(e.t).toTimeString().slice(0,8)} → ${AS_NAMES[e.as]||e.as}`).join(' · '):'';
+ put($('#rEv'),ev?'상태 변화: '+esc(ev):'');
+ const lc=$('#rLap');if(lc){const k=S.laps.length+'|'+S.lapStart+'|'+cfg.gate+cfg.autoLap;if(lc._k!==k){lc._k=k;lc.innerHTML=lapCard()}}
+ const n=Date.now();if(n-trkAt>500){trkAt=n;put($('#rTrk'),trackSvg())}
+ const rl=$('#rawlog');if(rl&&rawN!==S.frames){rawN=S.frames;rl.textContent=S.raw.slice(-60).join('\n')||'수신기를 연결하거나 데모를 켜세요.';rl.scrollTop=rl.scrollHeight}
 }
 function vLog(){
  return `<section class="card"><h3>기록</h3><p class="note" style="margin-top:0">받은 데이터는 이 브라우저 메모리에만 있어요. 페이지를 닫기 전에 CSV로 받아 두세요.</p>
@@ -353,12 +399,13 @@ function vSetup(){
 }
 let rq=0;
 function render(){
- const sy=scrollY;$('#main').innerHTML=({live:vLive,log:vLog,setup:vSetup})[view]();
- $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);
- const rl=$('#rawlog');if(rl)rl.scrollTop=rl.scrollHeight;
+ const sy=scrollY;$('#main').innerHTML=({live:vLive,log:vLog,setup:vSetup})[view]();trkAt=0;rawN=-1;
+ $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);update();
 }
-function soft(){if(view!=='live')return;if(/INPUT|SELECT/.test(document.activeElement?.tagName||''))return;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
-setInterval(()=>{if(view==='live'){const r=$('[data-run]');if(S.lapStart!=null&&r)r.textContent=fmtLap((Date.now()-S.lapStart)/1000);if(S.last&&staleSec()>1.5)soft()}},250);
+// 받은 줄은 바로 상태에 반영, 그리기는 한 프레임에 한 번
+function soft(){if(view!=='live'||rq)return;rq=requestAnimationFrame(()=>{rq=0;update()})}
+setInterval(()=>{if(view==='live'){const r=$('[data-run]');if(S.lapStart!=null&&r)r.textContent=fmtLap((Date.now()-S.lapStart)/1000);soft()}},250);
+addEventListener('resize',soft);
 function route(){const h=location.hash.slice(1);view=['live','log','setup'].includes(h)?h:'live';render()}
 addEventListener('hashchange',route);
 
