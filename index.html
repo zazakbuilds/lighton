@@ -1,7 +1,285 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>LightOn Dashboard</title>
+<title>LightOn Pit</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#191f28;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}main{text-align:center;padding:24px}h1{margin:0 0 10px;font-size:clamp(40px,8vw,72px);letter-spacing:-.05em;font-weight:800}p{margin:0;color:#6b7684;font-size:17px}</style>
-</head><body><main><h1>LightOn</h1><p>대시보드 준비 중</p></main></body></html>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#191f28;--mute:#6b7684;--line:#e5e8eb;--soft:#f2f4f6;--blue:#3182f6;--bluebg:#e8f3ff;--red:#f04452;--redbg:#fff0f1;--ok:#03b26c;--warn:#fe9800;--warnbg:#fff6e5}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.top h1{margin:0 auto 0 0;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.top h1 span{color:var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;cursor:pointer;min-height:38px}
+.pill:hover{background:var(--bluebg);color:var(--blue)}
+.dot{width:9px;height:9px;border-radius:50%;background:#b0b8c1}.dot.on{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.off{background:var(--red)}.dot.blue{background:var(--blue)}
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tabs a{padding:10px 14px;font-weight:700;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--blue);border-color:var(--blue)}
+.banner{border-radius:16px;padding:14px 18px;font-weight:700;font-size:17px;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.banner.ok{background:#e5f8ef;color:var(--ok)}.banner.warn{background:var(--warnbg);color:#c27400}.banner.crit{background:var(--red);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:var(--soft);border-radius:20px;padding:18px 20px;position:relative;border:2px solid transparent}
+.tile .l{font-size:14px;font-weight:700;color:var(--mute)}
+.tile .v{font-size:clamp(40px,5.4vw,68px);font-weight:800;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:6px}
+.tile .v small{font-size:.38em;color:var(--mute);margin-left:4px;letter-spacing:0;font-weight:700}
+.tile .s{font-size:13px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
+.tile.warn{background:var(--warnbg);border-color:var(--warn)}.tile.warn .v{color:#c27400}
+.tile.crit{background:var(--redbg);border-color:var(--red)}.tile.crit .v{color:var(--red)}
+.tile.big{grid-column:span 2}
+.tile svg{display:block;width:100%;height:44px;margin-top:8px}
+.row2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.card{border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.card h3{margin:0 0 10px;font-size:16px;font-weight:800}
+.laps{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;font-weight:700;border:0;background:var(--soft);color:var(--ink);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover{background:#e5e8eb}button.pri{background:var(--blue);color:#fff}button.pri:hover{background:#1b64da}
+button.big{font-size:20px;padding:16px 28px;min-height:64px;border-radius:16px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right}
+tr.best td{color:var(--blue);font-weight:700}
+pre.log{margin:0;background:var(--soft);border-radius:12px;padding:12px;font:12px/1.5 ui-monospace,Menlo,monospace;height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-height:42px;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);outline:none}
+textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.thr{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 17px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.show{opacity:1}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row2{grid-template-columns:1fr}}
+@media(max-width:520px){.wrap{padding:12px}.tile{padding:14px}.tile.big{grid-column:span 2}}
+</style></head><body>
+<div class="wrap">
+ <div class="top">
+  <h1>LightOn <span>Pit</span></h1>
+  <button class="pill" id="serBtn"><span class="dot" id="serDot"></span><span id="serTxt">수신기 연결</span></button>
+  <button class="pill" id="shareBtn"><span class="dot" id="shDot"></span><span id="shTxt">폰 공유</span></button>
+  <button class="pill" id="demoBtn"><span class="dot" id="demoDot"></span><span>데모</span></button>
+ </div>
+ <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="#setup" data-v="setup">설정</a></nav>
+ <div id="main"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="peerjs.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtLap=s=>s==null?'—':`${Math.floor(s/60)}:${(s%60).toFixed(2).padStart(5,'0')}`;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+
+/* ---------- 채널 정의 ---------- */
+// key: 내부 이름, alias: 수신 데이터에서 같은 값으로 볼 이름들
+const CH=[
+ {key:'soc',name:'SoC',unit:'%',dp:0,alias:['soc','SOC','soc_pct']},
+ {key:'vmin',name:'셀 최저',unit:'V',dp:3,alias:['vmin','cell_min','cellmin','vlo','lo']},
+ {key:'vmax',name:'셀 최고',unit:'V',dp:3,alias:['vmax','cell_max','cellmax','vhi','hi']},
+ {key:'tmax',name:'배터리 최고 온도',unit:'°C',dp:0,alias:['tmax','batt_t','bt','temp','t_batt']},
+ {key:'vinv',name:'인버터 전압',unit:'V',dp:1,alias:['vinv','inv_v','vdc']},
+ {key:'spd',name:'속도',unit:'km/h',dp:0,alias:['spd','speed','kmh','v']},
+ {key:'lat',name:'횡가속도',unit:'g',dp:2,alias:['lat','ay','lat_g']},
+ {key:'brk',name:'브레이크',unit:'bar',dp:1,alias:['brk','brake','bp']}
+];
+const DEF={baud:115200,format:'auto',csvCols:'soc,vmin,vmax,tmax,vinv,spd,lat,brk',
+ thr:{soc:[20,10,'low'],vmin:[3.3,3.0,'low'],delta:[100,200,'high'],tmax:[50,55,'high'],stale:[2,5,'high']}};
+let cfg=DEF;try{cfg={...DEF,...JSON.parse(localStorage.getItem('lo.cfg')||'{}')};cfg.thr={...DEF.thr,...(cfg.thr||{})}}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('lo.cfg',JSON.stringify(cfg))}catch(e){}};
+const aliasMap={};CH.forEach(c=>c.alias.forEach(a=>aliasMap[a.toLowerCase()]=c.key));
+
+/* ---------- 상태 ---------- */
+const S={cur:{},last:0,hist:{},rec:[],raw:[],laps:[],lapStart:null,frames:0};
+CH.forEach(c=>S.hist[c.key]=[]);S.hist.delta=[];
+let view='live';
+
+/* ---------- 파싱 ---------- */
+function parseLine(line){
+ line=line.trim();if(!line)return null;
+ const f=cfg.format;let o=null;
+ try{
+  if((f==='auto'||f==='json')&&line[0]==='{')o=JSON.parse(line);
+  else if((f==='auto'||f==='kv')&&/[=:]/.test(line)&&/[a-z_]/i.test(line)){o={};line.split(/[,;\s]+/).forEach(p=>{const m=p.match(/^([^=:]+)[=:](.+)$/);if(m)o[m[1].trim()]=m[2].trim()})}
+  else if(f==='auto'||f==='csv'){const v=line.split(/[,;\t]/),cols=cfg.csvCols.split(',').map(x=>x.trim());if(v.length>=2){o={};cols.forEach((k,i)=>{if(v[i]!==undefined&&v[i]!=='')o[k]=v[i]})}}
+ }catch(e){return null}
+ if(!o)return null;
+ const out={};
+ for(const [k,v] of Object.entries(o)){const key=aliasMap[String(k).toLowerCase()];const n=parseFloat(v);if(key&&Number.isFinite(n))out[key]=n;else if(String(k).toLowerCase()==='lap'&&v)out.lapEvent=1}
+ return Object.keys(out).length?out:null;
+}
+function ingest(d,raw){
+ const now=Date.now();
+ if(raw!=null){S.raw.push(raw);if(S.raw.length>200)S.raw.shift()}
+ if(!d)return;
+ if(d.lapEvent)markLap(now);delete d.lapEvent;
+ Object.assign(S.cur,d);S.last=now;S.frames++;
+ for(const [k,v] of Object.entries(d)){const h=S.hist[k];if(h){h.push([now,v]);if(h.length>600)h.shift()}}
+ if(S.cur.vmax!=null&&S.cur.vmin!=null){const dl=(S.cur.vmax-S.cur.vmin)*1000;S.cur.delta=dl;S.hist.delta.push([now,dl]);if(S.hist.delta.length>600)S.hist.delta.shift()}
+ S.rec.push({t:new Date(now).toISOString(),...d});if(S.rec.length>200000)S.rec.shift();
+ broadcast();
+}
+
+/* ---------- 상태 판정 ---------- */
+function level(key,v){const t=cfg.thr[key];if(!t||v==null||!Number.isFinite(v))return '';const [w,c,dir]=t;if(dir==='low')return v<=c?'crit':v<=w?'warn':'';return v>=c?'crit':v>=w?'warn':''}
+function staleSec(){return S.last?(Date.now()-S.last)/1000:Infinity}
+function alerts(){
+ const a=[],c=S.cur,st=staleSec();
+ if(!S.last)return [{lv:'warn',t:'아직 받은 데이터가 없어요'}];
+ const sl=level('stale',st);if(sl)a.push({lv:sl,t:`데이터 끊김 ${st.toFixed(1)}초`});
+ const map=[['soc',`SoC ${fmt(c.soc,0)}%`],['vmin',`셀 최저 ${fmt(c.vmin,3)} V`],['delta',`셀 편차 ${fmt(c.delta,0)} mV`],['tmax',`배터리 ${fmt(c.tmax,0)}°C`]];
+ map.forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({lv,t})});
+ return a.sort((x,y)=>(y.lv==='crit')-(x.lv==='crit'));
+}
+const fmt=(v,dp)=>v==null||!Number.isFinite(v)?'—':(+v).toFixed(dp);
+
+/* ---------- 그래프 ---------- */
+function spark(key,win=300){
+ const h=(S.hist[key]||[]).filter(p=>p[0]>=Date.now()-win*1000);if(h.length<2)return '<svg viewBox="0 0 100 44" preserveAspectRatio="none"></svg>';
+ const now=Date.now(),t0=Math.max(now-win*1000,h[0][0]),span=Math.max(1,now-t0),vs=h.map(p=>p[1]),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
+ const pts=h.map(p=>`${((p[0]-t0)/span*100).toFixed(2)},${(40-(p[1]-mn)/r*36).toFixed(2)}`).join(' ');
+ return `<svg viewBox="0 0 100 44" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#3182f6" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/* ---------- 랩 ---------- */
+function markLap(t=Date.now()){
+ if(S.lapStart!=null){S.laps.push({n:S.laps.length+1,s:(t-S.lapStart)/1000,soc:S.cur.soc,vmin:S.cur.vmin,tmax:S.cur.tmax})}
+ S.lapStart=t;broadcast();if(view==='live')render();
+}
+
+/* ---------- 화면 ---------- */
+function tile(key,label,val,unit,sub,cls,big,sp){return `<div class="tile ${cls||''} ${big?'big':''}"><div class="l">${esc(label)}</div><div class="v">${val}<small>${esc(unit)}</small></div>${sub?`<div class="s">${sub}</div>`:''}${sp?spark(sp):''}</div>`}
+function vLive(){
+ const c=S.cur,al=alerts(),st=staleSec();
+ const top=al[0];
+ const banner=top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">● 정상 · ${S.frames}프레임 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`;
+ const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null,last=S.laps[S.laps.length-1];
+ const running=S.lapStart!=null?(Date.now()-S.lapStart)/1000:null;
+ return `${banner}
+ <div class="grid">
+  ${tile('soc','SoC',fmt(c.soc,0),'%','',level('soc',c.soc),false,'soc')}
+  ${tile('vmin','셀 최저 전압',fmt(c.vmin,3),'V',`최고 ${fmt(c.vmax,3)} V`,level('vmin',c.vmin),false,'vmin')}
+  ${tile('delta','셀 편차',fmt(c.delta,0),'mV','최고 − 최저',level('delta',c.delta),false,'delta')}
+  ${tile('tmax','배터리 최고 온도',fmt(c.tmax,0),'°C','',level('tmax',c.tmax),false,'tmax')}
+  ${tile('vinv','인버터 전압',fmt(c.vinv,1),'V','','',false,'vinv')}
+  ${tile('spd','속도',fmt(c.spd,0),'km/h','','',false,'spd')}
+  ${tile('lat','횡가속도',fmt(c.lat,2),'g','','',false,'lat')}
+  ${tile('brk','브레이크',fmt(c.brk,1),'bar','','',false,'brk')}
+ </div>
+ <div class="row2">
+  <section class="card"><h3>랩</h3>
+   <div class="laps"><button class="pri big" data-act="lap">랩 ● ${S.laps.length+(S.lapStart!=null?1:0)||1}</button>
+    <div><div class="note">현재 랩</div><div style="font-size:28px;font-weight:800;font-variant-numeric:tabular-nums" data-run>${fmtLap(running)}</div></div>
+    <div><div class="note">직전</div><div style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums">${fmtLap(last?.s)}</div></div>
+    <div><div class="note">베스트</div><div style="font-size:22px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums">${fmtLap(best)}</div></div>
+    <button data-act="lapReset" style="margin-left:auto">초기화</button></div>
+   <p class="note">차가 컨트롤 라인을 지날 때 누르세요. 스페이스바도 돼요. 데이터에 <code>lap=1</code>이 오면 자동으로 찍혀요.</p>
+   ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td></tr>`).join('')}</tbody></table>`:''}
+  </section>
+  <section class="card"><h3>수신 원본</h3><pre class="log" id="rawlog">${esc(S.raw.slice(-60).join('\n'))||'수신기를 연결하거나 데모를 켜세요.'}</pre></section>
+ </div>`;
+}
+function vLog(){
+ return `<section class="card"><h3>기록</h3><p class="note" style="margin-top:0">받은 데이터는 이 브라우저 메모리에만 있어요. 페이지를 닫기 전에 CSV로 받아 두세요.</p>
+ <div class="laps" style="margin-top:10px"><button class="pri" data-act="csv">데이터 CSV (${S.rec.length}행)</button><button data-act="lapcsv">랩 CSV (${S.laps.length}랩)</button><button data-act="clear">기록 비우기</button></div></section>`;
+}
+function vSetup(){
+ const t=cfg.thr,row=(k,name,unit,dir)=>`<div class="thr"><span>${name} <span class="note">(${dir==='low'?'이하일 때':'이상일 때'})</span></span><label class="f">주의 ${unit}<input type="number" step="any" data-thr="${k}" data-i="0" value="${esc(t[k][0])}"></label><label class="f">위험 ${unit}<input type="number" step="any" data-thr="${k}" data-i="1" value="${esc(t[k][1])}"></label></div>`;
+ return `<section class="card"><h3>수신기</h3><div class="form">
+  <label class="f">통신 속도 (baud)<select id="baud">${[9600,19200,38400,57600,115200,230400,460800,921600].map(b=>`<option ${+cfg.baud===b?'selected':''}>${b}</option>`).join('')}</select></label>
+  <label class="f">데이터 형식<select id="fmt">${[['auto','자동 판별'],['kv','key=value'],['json','JSON 한 줄'],['csv','CSV (열 순서 지정)']].map(([v,n])=>`<option value="${v}" ${cfg.format===v?'selected':''}>${n}</option>`).join('')}</select></label>
+  <label class="f" style="grid-column:1/-1">CSV 열 순서<input id="cols" value="${esc(cfg.csvCols)}"></label></div>
+  <p class="note">인식하는 이름: ${CH.map(c=>`<b>${c.key}</b>(${c.alias.slice(1,3).join('/')})`).join(' · ')} · lap</p>
+  <p class="note">예) <code>soc=82,vmin=3.712,vmax=3.761,tmax=41,vinv=68.2,spd=54</code></p></section>
+ <section class="card" style="margin-top:12px"><h3>경고 기준</h3>
+  ${row('soc','SoC','%','low')}${row('vmin','셀 최저 전압','V','low')}${row('delta','셀 편차','mV','high')}${row('tmax','배터리 최고 온도','°C','high')}${row('stale','데이터 끊김','초','high')}
+  <p class="note">기본값은 예시예요. 팀 BMS 사양에 맞춰 바꾸세요.</p></section>
+ <section class="card" style="margin-top:12px"><h3>수신 테스트</h3><p class="note" style="margin-top:0">무선 모듈이 내보내는 한 줄을 붙여 넣고 해석 결과를 확인하세요.</p>
+  <div class="laps" style="margin-top:8px"><input id="probe" placeholder="수신된 한 줄"><button data-act="probe">해석</button></div><pre class="log" id="probeOut" style="height:auto;min-height:60px;margin-top:8px"></pre></section>
+ <div class="laps" style="margin-top:12px"><button class="pri" data-act="saveCfg">설정 저장</button></div>`;
+}
+let rq=0;
+function render(){
+ const sy=scrollY;$('#main').innerHTML=({live:vLive,log:vLog,setup:vSetup})[view]();
+ $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);
+ const rl=$('#rawlog');if(rl)rl.scrollTop=rl.scrollHeight;
+}
+function soft(){if(view!=='live')return;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+setInterval(()=>{if(view==='live'){const r=$('[data-run]');if(S.lapStart!=null&&r)r.textContent=fmtLap((Date.now()-S.lapStart)/1000);if(S.last&&staleSec()>1.5)soft()}},250);
+function route(){const h=location.hash.slice(1);view=['live','log','setup'].includes(h)?h:'live';render()}
+addEventListener('hashchange',route);
+
+/* ---------- 시리얼 (Web Serial) ---------- */
+let port=null,reader=null,serOn=false;
+function setSer(c,t){$('#serDot').className='dot '+c;$('#serTxt').textContent=t}
+async function serConnect(){
+ if(!('serial' in navigator)){toast('Chrome이나 Edge에서 열어야 수신기를 연결할 수 있어요');return}
+ if(serOn){await serClose();return}
+ try{port=await navigator.serial.requestPort();await port.open({baudRate:+cfg.baud});serOn=true;setSer('on',`수신 중 · ${cfg.baud}`);readLoop()}
+ catch(e){if(e&&e.name!=='NotFoundError')toast('연결 실패: '+(e.message||e));setSer('','수신기 연결')}
+}
+async function readLoop(){
+ const dec=new TextDecoderStream();const closed=port.readable.pipeTo(dec.writable).catch(()=>{});reader=dec.readable.getReader();let buf='';
+ try{while(serOn){const {value,done}=await reader.read();if(done)break;buf+=value;let i;while((i=buf.search(/\r?\n/))>=0){const line=buf.slice(0,i);buf=buf.slice(i+(buf[i]==='\r'?2:1));ingest(parseLine(line),line)}soft()}}
+ catch(e){toast('수신 중단: '+(e.message||e))}
+ finally{try{reader.releaseLock()}catch(e){}await closed;if(serOn){serOn=false;try{await port.close()}catch(e){}setSer('off','연결 끊김 · 다시 연결')}}
+}
+async function serClose(){serOn=false;try{await reader?.cancel()}catch(e){}try{await port?.close()}catch(e){}setSer('','수신기 연결')}
+$('#serBtn').addEventListener('click',serConnect);
+navigator.serial?.addEventListener?.('disconnect',()=>{if(serOn){serOn=false;setSer('off','수신기 빠짐');toast('수신기가 빠졌어요')}});
+
+/* ---------- 데모 ---------- */
+let demo=null;
+function demoToggle(){
+ if(demo){clearInterval(demo);demo=null;$('#demoDot').className='dot';toast('데모 끔');return}
+ let soc=100,t=28,k=0;$('#demoDot').className='dot blue';toast('데모 데이터를 10Hz로 흘려요');
+ demo=setInterval(()=>{k++;const ph=k/10;soc=Math.max(0,soc-0.012);t=Math.min(58,t+0.004);
+  const load=Math.abs(Math.sin(ph/3));const vbase=3.4+soc/100*0.75,dl=0.02+0.12*(1-soc/100)*load;
+  const line=`soc=${soc.toFixed(1)},vmin=${(vbase-dl).toFixed(3)},vmax=${(vbase+0.01).toFixed(3)},tmax=${t.toFixed(1)},vinv=${(55+15*load).toFixed(1)},spd=${(30+35*load).toFixed(0)},lat=${(1.4*Math.sin(ph/2)).toFixed(2)},brk=${(load<.2?25*(.2-load)*5:0).toFixed(1)}${k%650===0?',lap=1':''}`;
+  ingest(parseLine(line),line);soft()},100);
+}
+$('#demoBtn').addEventListener('click',demoToggle);
+
+/* ---------- 폰 공유 (WebRTC, PeerJS) ---------- */
+let peer=null,code='',conns=new Set();try{code=localStorage.getItem('lo.code')||''}catch(e){}
+function setSh(c,t){$('#shDot').className='dot '+c;$('#shTxt').textContent=t}
+function newCode(){code=String(Math.floor(100000+Math.random()*900000));try{localStorage.setItem('lo.code',code)}catch(e){}}
+function share(){
+ if(typeof Peer==='undefined'){toast('공유 라이브러리를 못 불러왔어요. 인터넷 연결이 필요해요');return}
+ if(peer&&!peer.destroyed){toast(`폰에서 lighton.eunchae13.me/view.html 열고 ${code} 입력`);return}
+ if(!code)newCode();setSh('warn','준비 중…');
+ peer=new Peer('lighton-'+code);
+ peer.on('open',()=>{setSh('blue',`공유 코드 ${code} · 0명`);toast(`폰에서 lighton.eunchae13.me/view.html 열고 ${code} 입력`)});
+ peer.on('connection',c=>{c.on('open',()=>{conns.add(c);setSh('on',`공유 코드 ${code} · ${conns.size}명`);sendFull(c)});c.on('close',()=>{conns.delete(c);setSh(conns.size?'on':'blue',`공유 코드 ${code} · ${conns.size}명`)})});
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+ peer.on('error',e=>{if(e&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){}peer=null;newCode();share();return}if(e&&e.type==='peer-unavailable')return;setSh('off','공유 오류: '+(e&&e.type||''))});
+}
+$('#shareBtn').addEventListener('click',share);
+function snapshot(){const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null;return {t:'s',cur:S.cur,last:S.last,frames:S.frames,thr:cfg.thr,laps:S.laps.slice(-10),lapStart:S.lapStart,best,now:Date.now()}}
+function sendFull(c){try{c.send(snapshot())}catch(e){}}
+let bcT=0;function broadcast(){if(!conns.size)return;const n=Date.now();if(n-bcT<200)return;bcT=n;const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}
+setInterval(()=>{if(conns.size){const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}},1000);
+
+/* ---------- 내보내기 ---------- */
+function dl(name,text){const b=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`};
+const csvq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+ if(a==='lap')markLap();
+ else if(a==='lapReset'){S.laps=[];S.lapStart=null;render()}
+ else if(a==='csv'){const keys=['t',...CH.map(c=>c.key)];dl(`lighton_${stamp()}.csv`,[keys.join(','),...S.rec.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
+ else if(a==='lapcsv'){dl(`lighton_laps_${stamp()}.csv`,['lap,time_s,soc,vmin,tmax',...S.laps.map(l=>[l.n,l.s.toFixed(3),l.soc,l.vmin,l.tmax].map(csvq).join(','))].join('\n'))}
+ else if(a==='clear'){S.rec=[];render();toast('기록을 비웠어요')}
+ else if(a==='probe'){const r=parseLine($('#probe').value);$('#probeOut').textContent=r?JSON.stringify(r,null,1):'인식된 값이 없어요. 형식이나 이름을 확인하세요.'}
+ else if(a==='saveCfg'){cfg.baud=+$('#baud').value;cfg.format=$('#fmt').value;cfg.csvCols=$('#cols').value;$$('[data-thr]').forEach(i=>{const v=parseFloat(i.value);if(Number.isFinite(v))cfg.thr[i.dataset.thr][+i.dataset.i]=v});saveCfg();toast('저장했어요'+(serOn?' · 통신 속도는 수신기를 다시 연결하면 적용돼요':''))}
+});
+document.addEventListener('keydown',e=>{if(view==='live'&&e.key===' '&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();markLap()}});
+addEventListener('beforeunload',e=>{if(S.rec.length>50){e.preventDefault();e.returnValue=''}});
+route();
+}
+</script>
+</body></html>

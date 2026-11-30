@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#ffffff">
+<title>LightOn Pit · 폰</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--ink:#191f28;--mute:#6b7684;--line:#e5e8eb;--soft:#f2f4f6;--blue:#3182f6;--red:#f04452;--redbg:#fff0f1;--ok:#03b26c;--warn:#fe9800;--warnbg:#fff6e5}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+#pair{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+#pair h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.03em}#pair h1 span{color:var(--blue)}
+#pair p{margin:0;color:var(--mute)}
+#code{font:800 40px/1 Pretendard,sans-serif;letter-spacing:.28em;text-align:center;width:300px;padding:14px 8px 14px 20px;border:2px solid var(--line);border-radius:16px;outline:none}
+#code:focus{border-color:var(--blue)}
+#go{font:700 18px Pretendard,sans-serif;background:var(--blue);color:#fff;border:0;border-radius:14px;padding:15px 44px;min-height:52px}
+#msg{min-height:22px;color:var(--red);font-weight:600}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}.hd b{font-size:20px;font-weight:800;margin-right:auto}.hd b span{color:var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:#b0b8c1}.dot.on{background:var(--ok)}.dot.off{background:var(--red)}
+.banner{border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;margin-bottom:10px}
+.banner.ok{background:#e5f8ef;color:var(--ok)}.banner.warn{background:var(--warnbg);color:#c27400}.banner.crit{background:var(--red);color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--soft);border-radius:16px;padding:12px 14px;border:2px solid transparent}
+.tile .l{font-size:13px;font-weight:700;color:var(--mute)}
+.tile .v{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums;margin-top:4px}
+.tile .v small{font-size:.4em;color:var(--mute);margin-left:3px;letter-spacing:0}
+.tile.warn{background:var(--warnbg);border-color:var(--warn)}.tile.warn .v{color:#c27400}
+.tile.crit{background:var(--redbg);border-color:var(--red)}.tile.crit .v{color:var(--red)}
+.lap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.lap div{background:var(--soft);border-radius:16px;padding:10px 12px}.lap .l{font-size:12px;color:var(--mute);font-weight:700}.lap .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+</style></head><body>
+<div id="pair"><h1>LightOn <span>Pit</span></h1><p>피트 노트북의 <b>폰 공유</b>에 뜬<br>6자리 코드를 입력하세요.</p>
+<input id="code" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"><button id="go">연결</button><div id="msg"></div></div>
+<div id="dash" hidden><div class="hd"><b>LightOn <span>Pit</span></b><span class="pill"><span class="dot" id="dot"></span><span id="st">연결됨</span></span></div><div id="body"></div></div>
+<script src="peerjs.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,dp)=>v==null||!Number.isFinite(+v)?'—':(+v).toFixed(dp);
+const fmtLap=s=>s==null?'—':`${Math.floor(s/60)}:${(s%60).toFixed(2).padStart(5,'0')}`;
+let peer=null,conn=null,snap=null,recvAt=0,off=0,last='';try{last=localStorage.getItem('lo.view.code')||''}catch(e){}
+$('#code').value=last;
+function level(thr,key,v){const t=thr&&thr[key];if(!t||v==null||!Number.isFinite(+v))return '';const [w,c,d]=t;if(d==='low')return v<=c?'crit':v<=w?'warn':'';return v>=c?'crit':v>=w?'warn':''}
+function render(){
+ if(!snap){$('#body').innerHTML='<div class="banner warn">데이터 기다리는 중</div>';return}
+ const c=snap.cur||{},thr=snap.thr,now=Date.now()+off,st=snap.last?(now-snap.last)/1000:Infinity;
+ const al=[];const sl=level(thr,'stale',st);if(!snap.last)al.push({lv:'warn',t:'아직 받은 데이터가 없어요'});else if(sl)al.push({lv:sl,t:`데이터 끊김 ${st.toFixed(1)}초`});
+ [['soc',`SoC ${fmt(c.soc,0)}%`],['vmin',`셀 최저 ${fmt(c.vmin,3)} V`],['delta',`셀 편차 ${fmt(c.delta,0)} mV`],['tmax',`배터리 ${fmt(c.tmax,0)}°C`]].forEach(([k,t])=>{const lv=level(thr,k,c[k]);if(lv)al.push({lv,t})});
+ al.sort((x,y)=>(y.lv==='crit')-(x.lv==='crit'));
+ const T=(l,k,dp,u)=>`<div class="tile ${level(thr,k,c[k])}"><div class="l">${l}</div><div class="v">${fmt(c[k],dp)}<small>${u}</small></div></div>`;
+ const last=(snap.laps||[]).slice(-1)[0],run=snap.lapStart!=null?(now-snap.lapStart)/1000:null;
+ $('#body').innerHTML=`${al.length?`<div class="banner ${al[0].lv}">${esc(al.map(a=>a.t).join(' · '))}</div>`:`<div class="banner ok">● 정상 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`}
+ <div class="grid">${T('SoC','soc',0,'%')}${T('셀 최저','vmin',3,'V')}${T('셀 편차','delta',0,'mV')}${T('배터리 온도','tmax',0,'°C')}${T('인버터','vinv',1,'V')}${T('속도','spd',0,'km/h')}</div>
+ <div class="lap"><div><div class="l">현재 랩</div><div class="v">${fmtLap(run)}</div></div><div><div class="l">직전</div><div class="v">${fmtLap(last?.s)}</div></div><div><div class="l">베스트</div><div class="v" style="color:var(--blue)">${fmtLap(snap.best)}</div></div></div>`;
+}
+setInterval(()=>{if(conn){if(Date.now()-recvAt>4000){$('#dot').className='dot off';$('#st').textContent='노트북 응답 없음'}render()}},500);
+function connect(c,silent){
+ c=String(c||'').replace(/\D/g,'');if(c.length!==6){if(!silent)$('#msg').textContent='6자리 숫자를 입력하세요';return}
+ last=c;try{localStorage.setItem('lo.view.code',c)}catch(e){}$('#msg').style.color='#6b7684';$('#msg').textContent='연결 중…';
+ const open=()=>{conn=peer.connect('lighton-'+c,{reliable:true});
+  const to=setTimeout(()=>{if(!conn.open){$('#msg').style.color='#f04452';$('#msg').textContent='노트북을 찾지 못했어요. 코드를 확인하세요'}},9000);
+  conn.on('open',()=>{clearTimeout(to);$('#pair').hidden=true;$('#dash').hidden=false;$('#dot').className='dot on';$('#st').textContent='연결됨';recvAt=Date.now();render()});
+  conn.on('data',m=>{if(m&&m.t==='s'){snap=m;recvAt=Date.now();off=m.now-Date.now();$('#dot').className='dot on';$('#st').textContent='연결됨';render()}});
+  conn.on('close',()=>{$('#dot').className='dot off';$('#st').textContent='끊김 · 재연결 중';setTimeout(()=>connect(last,true),1500)});};
+ if(peer&&!peer.destroyed&&peer.open){open();return}
+ try{peer&&peer.destroy()}catch(e){}peer=new Peer();peer.on('open',open);
+ peer.on('error',e=>{$('#msg').style.color='#f04452';$('#msg').textContent=e&&e.type==='peer-unavailable'?'노트북을 찾지 못했어요. 코드를 확인하세요':'연결 오류: '+(e&&e.type||'')});
+ peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+}
+$('#go').addEventListener('click',()=>connect($('#code').value));
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')connect($('#code').value)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(!conn||!conn.open)&&last)connect(last,true)});
+}
+</script>
+</body></html>
