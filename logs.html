@@ -27,6 +27,7 @@ canvas{display:block;width:100%}
 .tip b{color:#9ec5ff}
 a.btn,button{font:inherit;font-weight:700;border:0;background:var(--soft);color:var(--ink);border-radius:12px;padding:8px 14px;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .scroll{overflow-x:auto}
+@media(max-width:700px){.gg-wrap{grid-template-columns:1fr!important}}
 @media(max-width:980px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.wrap{padding:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat .v{font-size:22px}}
 </style></head><body>
@@ -44,6 +45,12 @@ a.btn,button{font:inherit;font-weight:700;border:0;background:var(--soft);color:
   <div class="hd"><h2 id="dTitle"></h2><span class="q" id="dQ"></span><span class="note" id="dSub" style="margin:0"></span><a class="btn" id="dCsv" download style="margin-left:auto">CSV 받기</a></div>
   <div class="stats" id="dStats"></div>
   <section class="card" id="lapCard" hidden><h3>랩 추정 (전력 패턴의 자기상관)</h3><canvas id="lapC" style="height:150px"></canvas><p class="note" id="lapNote"></p></section>
+  <section class="card" id="ggCard" hidden><h3>g-g 선도</h3>
+   <div style="display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:center" class="gg-wrap">
+    <canvas id="gg" style="height:420px;max-width:420px"></canvas>
+    <div><div class="stats" id="ggStats" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+     <p class="note">가로 = 횡가속도, 세로 = 종가속도(위 가속 · 아래 제동). 원은 0.5 g 간격. 시계열을 확대하면 그 구간만 찍히고, 시계열 위에 마우스를 올리면 그 순간이 파란 점으로 보여요. 0.5초 평균이라 순간 최대치보다 작게 나와요. IMU 장착 방향(축·부호)은 팀 확인이 필요해요.</p></div>
+   </div></section>
   <section class="card"><h3>시계열</h3><div id="charts"></div>
    <p class="note">끌어서 확대, 두 번 눌러 전체 보기. 이름 옆 '추정'은 원값의 의미를 아직 확인하지 않은 채널이에요(모터 컨트롤러 레지스터 · BMS 원값).</p></section>
  </section>
@@ -140,6 +147,22 @@ function charts(){
  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){const xx=X(t);x.textAlign='center';x.fillText(hms(t).slice(0,step<60?8:5),xx,yb);x.strokeStyle=C.grid;x.beginPath();x.moveTo(xx+.5,yb-4);x.lineTo(xx+.5,yb);x.stroke()}
  if(sel){x.fillStyle=C.fill;x.fillRect(Math.min(sel[0],sel[1]),0,Math.abs(sel[1]-sel[0]),yb)}
  if(hov!=null){x.strokeStyle=C.blue;x.lineWidth=1;x.beginPath();x.moveTo(hov+.5,0);x.lineTo(hov+.5,yb);x.stroke()}
+ gg();
+}
+let ggI=null;
+function gg(){
+ const c=D.cols;if(!c.ax||!c.ay||!c.ax.some(Number.isFinite)){$('#ggCard').hidden=true;return}$('#ggCard').hidden=false;
+ const cv=$('#gg'),sz=Math.min(cv.parentElement.getBoundingClientRect().width,420);cv.style.width=sz+'px';const [x]=ctx(cv,sz),cx=sz/2,cy=sz/2,G=2,R_=sz/2-22,S=v=>v/G*R_;
+ x.strokeStyle=C.grid;x.lineWidth=1;for(let g=.5;g<=G;g+=.5){x.beginPath();x.arc(cx,cy,S(g),0,7);x.stroke()}
+ x.beginPath();x.moveTo(cx-R_,cy);x.lineTo(cx+R_,cy);x.moveTo(cx,cy-R_);x.lineTo(cx,cy+R_);x.stroke();
+ x.fillStyle=C.text;x.textAlign='left';x.textBaseline='bottom';[.5,1,1.5,2].forEach(g=>x.fillText(g+'g',cx+S(g)*.71+3,cy-S(g)*.71));
+ x.textAlign='center';x.textBaseline='top';x.fillText('가속',cx,2);x.textBaseline='bottom';x.fillText('제동',cx,sz-2);
+ const [t0,t1]=view,A=[],B=[],L=[],Cm=[];x.fillStyle='rgba(78,89,104,.25)';
+ for(let i=0;i<D.n;i++){const t=c.t[i];if(t<t0||t>t1)continue;const a=c.ay[i],b=c.ax[i];if(!Number.isFinite(a)||!Number.isFinite(b))continue;
+  x.fillRect(cx+S(a)-1.5,cy-S(b)-1.5,3,3);if(b>0)A.push(b);else B.push(-b);L.push(Math.abs(a));Cm.push(Math.hypot(a,b))}
+ const p99=a=>{if(!a.length)return 0;a.sort((u,v)=>u-v);return a[Math.floor(a.length*.99)]};
+ if(ggI!=null&&Number.isFinite(c.ay[ggI])&&Number.isFinite(c.ax[ggI])){x.fillStyle=C.blue;x.beginPath();x.arc(cx+S(c.ay[ggI]),cy-S(c.ax[ggI]),5,0,7);x.fill()}
+ $('#ggStats').innerHTML=[['횡 (99%)',p99(L)],['가속 (99%)',p99(A)],['제동 (99%)',p99(B)],['합성 (99%)',p99(Cm)]].map(([l,v])=>`<div class="stat"><div class="l">${l}</div><div class="v">${v.toFixed(2)}<small>g</small></div></div>`).join('')+`<p class="note" style="grid-column:1/-1;margin:0">${Cm.length}점 · ${hms(t0)}–${hms(t1)}</p>`;
 }
 let sel=null,hov=null,down=null;
 function tAt(cv,clientX){const r=cv.getBoundingClientRect(),pw=r.width-LM-RM;return view[0]+(clientX-r.left-LM)/pw*(view[1]-view[0])}
@@ -151,10 +174,10 @@ function hook(cv){
  cv.addEventListener('dblclick',()=>{view=[D.cols.t[0],D.cols.t[D.n-1]];charts()});
  cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left;if(down!=null)sel=[down,px];
   if(px<LM){hov=null;$('#tip').hidden=true;charts();return}hov=px;const t=tAt(cv,e.clientX),c=D.cols;
-  let lo=0,hi=D.n-1;while(lo<hi){const m=(lo+hi)>>1;if(c.t[m]<t)lo=m+1;else hi=m}
+  let lo=0,hi=D.n-1;while(lo<hi){const m=(lo+hi)>>1;if(c.t[m]<t)lo=m+1;else hi=m}ggI=lo;
   const tip=$('#tip');tip.hidden=false;tip.innerHTML=`<b>${hms(c.t[lo])}</b><br>`+lanes.map(ch=>[].concat(ch.k).map(k=>Number.isFinite(c[k][lo])?`${ch.l}${[].concat(ch.k).length>1?' '+k.slice(-1):''} ${c[k][lo].toFixed(ch.dp)}${ch.u}`:null).filter(Boolean).join(' · ')).filter(Boolean).join('<br>');
   tip.style.left=Math.min(innerWidth-tip.offsetWidth-10,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';charts()});
- cv.addEventListener('mouseleave',()=>{hov=null;$('#tip').hidden=true;charts()});
+ cv.addEventListener('mouseleave',()=>{hov=null;ggI=null;$('#tip').hidden=true;charts()});
 }
 addEventListener('resize',()=>{overview();if(D)charts()});
 fetch('data/index.json').then(r=>r.json()).then(d=>{IDX=d;list();overview();const h=location.hash.slice(1),s=IDX.find(x=>x.id===h)||IDX.find(x=>x.id==='2026-08-15_155224');if(s)open(s)});
