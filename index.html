@@ -431,7 +431,7 @@ async function serClose(){serOn=false;try{await reader?.cancel()}catch(e){}try{a
 $('#serBtn').addEventListener('click',serConnect);
 navigator.serial?.addEventListener?.('disconnect',()=>{if(serOn){serOn=false;setSer('off','수신기 빠짐');toast('수신기가 빠졌어요')}});
 
-window.LO={rec:()=>S.rec};
+window.LO={rec:()=>S.rec,snap:f=>snapshot(f)};
 /* ---------- 모드 ---------- */
 function setMode(m){cfg.mode=m;saveCfg();$$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));broadcast(true);render()}
 $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
@@ -485,10 +485,21 @@ function share(){
  peer.on('error',e=>{if(e&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){}peer=null;newCode();share();return}if(e&&e.type==='peer-unavailable')return;setSh('off','공유 오류: '+(e&&e.type||''))});
 }
 $('#shareBtn').addEventListener('click',share);
-function snapshot(){const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null;const ck=cfg.mode==='auto'?checks():null;return {t:'s',mode:cfg.mode,go:ck?ck.every(x=>x.ok===true):null,cur:S.cur,last:S.last,frames:S.frames,thr:cfg.thr,laps:S.laps.slice(-10),lapStart:S.lapStart,best,now:Date.now()}}
-function sendFull(c){try{c.send(snapshot())}catch(e){}}
-let bcT=0;function broadcast(force){if(!conns.size)return;const n=Date.now();if(!force&&n-bcT<200)return;bcT=n;const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}
-setInterval(()=>{if(conns.size){const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}},1000);
+// 폰에 보내는 내용: 매번(최대 5회/초) 지금 값·판정, 1초마다 그래프 기록·궤적까지 전부
+function snapshot(full){
+ const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null,ck=cfg.mode==='auto'?checks():null;
+ const m={t:'s',mode:cfg.mode,go:ck?ck.every(x=>x.ok===true):null,checks:ck,alerts:alerts(),events:S.events.slice(-4),cur:S.cur,last:S.last,frames:S.frames,thr:cfg.thr,
+  laps:S.laps.slice(-12),lapStart:S.lapStart,best,now:Date.now(),tiles:TILES[cfg.mode].map(t=>({k:t.k,l:t.l,u:t.u,dp:t.dp})),range:RANGE,auto:!!(cfg.gate&&cfg.autoLap)};
+ if(full){
+  const t0=Date.now()-WIN_MS,h={};
+  TILES[cfg.mode].forEach(t=>{const a=(S.hist[t.k]||[]).filter(p=>p[0]>=t0),step=Math.max(1,Math.ceil(a.length/240));h[t.k]=a.filter((_,i)=>i%step===0||i===a.length-1)});
+  m.hist=h;const st=Math.max(1,Math.ceil(S.trk.length/500));m.trk=S.trk.filter((_,i)=>i%st===0||i===S.trk.length-1).map(p=>[+p[0].toFixed(6),+p[1].toFixed(6)]);m.gate=cfg.gate;m.gateW=cfg.gateW;
+ }
+ return m;
+}
+function sendFull(c){try{c.send(snapshot(true))}catch(e){}}
+let bcT=0;function broadcast(force){if(!conns.size)return;const n=Date.now();if(!force&&n-bcT<200)return;bcT=n;const m=snapshot(false);conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}
+setInterval(()=>{if(conns.size){const m=snapshot(true);conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}},1000);
 
 /* ---------- 내보내기 ---------- */
 function dl(name,text){const b=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
