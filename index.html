@@ -13,12 +13,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,-ap
 .top h1 span{color:var(--blue)}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;cursor:pointer;min-height:38px}
 .pill:hover{background:var(--bluebg);color:var(--blue)}
-.dot{width:9px;height:9px;border-radius:50%;background:#b0b8c1}.dot.on{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.off{background:var(--red)}.dot.blue{background:var(--blue)}
+.dot{width:9px;height:9px;border-radius:50%;background:#b0b8c1}.dot.on{background:var(--ink)}.dot.warn{background:var(--warn)}.dot.off{background:var(--red)}.dot.blue{background:var(--blue)}
 .tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .tabs a{padding:10px 14px;font-weight:700;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs a.on{color:var(--blue);border-color:var(--blue)}
 .banner{border-radius:16px;padding:14px 18px;font-weight:700;font-size:17px;margin-bottom:16px;display:flex;gap:10px;align-items:center}
-.banner.ok{background:#e5f8ef;color:var(--ok)}.banner.warn{background:var(--warnbg);color:#c27400}.banner.crit{background:var(--red);color:#fff}
+.banner.ok{background:var(--soft);color:var(--ink)}.banner.ok:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--ink);opacity:.35}.banner.warn{background:var(--warnbg);color:#c27400}.banner.crit{background:var(--red);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .tile{background:var(--soft);border-radius:20px;padding:18px 20px;position:relative;border:2px solid transparent}
 .tile .l{font-size:14px;font-weight:700;color:var(--mute)}
@@ -28,8 +28,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,-ap
 .tile.warn{background:var(--warnbg);border-color:var(--warn)}.tile.warn .v{color:#c27400}
 .tile.crit{background:var(--redbg);border-color:var(--red)}.tile.crit .v{color:var(--red)}
 .tile.big{grid-column:span 2}
-.tile svg{display:block;width:100%;height:44px;margin-top:8px}
-.row2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.tile svg{display:block;width:100%;height:44px;margin-top:8px;color:#b0b8c1}.tile.warn svg{color:var(--warn)}.tile.crit svg{color:var(--red)}
+.row2{display:grid;align-items:start;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-top:12px}
 .card{border:1px solid var(--line);border-radius:20px;padding:18px 20px}
 .card h3{margin:0 0 10px;font-size:16px;font-weight:800}
 .laps{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -39,7 +39,7 @@ button.big{font-size:20px;padding:16px 28px;min-height:64px;border-radius:16px}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
 td{padding:7px 8px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right}
-tr.best td{color:var(--blue);font-weight:700}
+tr.best td:nth-child(2){color:var(--blue);font-weight:800}
 pre.log{margin:0;background:var(--soft);border-radius:12px;padding:12px;font:12px/1.5 ui-monospace,Menlo,monospace;height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-height:42px;width:100%}
@@ -54,13 +54,13 @@ textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px}
 .as{border-radius:20px;padding:18px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:12px;background:var(--soft)}
 .as .st{font-size:clamp(34px,4.6vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1}
 .as .meta{display:flex;gap:22px;flex-wrap:wrap;margin-left:auto}.as .meta div{font-size:13px;color:var(--mute);font-weight:700}.as .meta b{display:block;font-size:22px;color:var(--ink)}
-.as.s0{background:var(--soft)}.as.s1{background:#fff6cc}.as.s1 .st{color:#a57a00}.as.s2{background:var(--bluebg)}.as.s2 .st{color:var(--blue)}.as.s3{background:var(--red);color:#fff}.as.s3 .meta div,.as.s3 .meta b{color:#fff}.as.s4{background:#e5f8ef}.as.s4 .st{color:var(--ok)}
+.as.s2 .st{color:var(--blue)}.as.s3{background:var(--red);color:#fff}.as.s3 .meta div,.as.s3 .meta b{color:#fff}
 .chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .chk div{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:12px 14px;font-weight:700}
 .chk i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;color:#fff;background:#b0b8c1;flex:none}
-.chk .y i{background:var(--ok)}.chk .n i{background:var(--red)}.chk .n{background:var(--redbg)}
+.chk .y i{background:var(--ink)}.chk .n i{background:var(--red)}.chk .n{background:var(--redbg)}
 .chk small{display:block;font-weight:600;color:var(--mute);font-size:12px}
-.go{border-radius:16px;padding:16px 20px;font-size:22px;font-weight:800;margin-bottom:12px;text-align:center}.go.y{background:var(--ok);color:#fff}.go.n{background:var(--soft);color:var(--mute)}
+.go{border-radius:16px;padding:16px 20px;font-size:22px;font-weight:800;margin-bottom:12px;text-align:center}.go.y{background:var(--blue);color:#fff}.go.n{background:var(--soft);color:var(--mute)}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row2{grid-template-columns:1fr}}
 @media(max-width:520px){.wrap{padding:12px}.tile{padding:14px}.tile.big{grid-column:span 2}}
 </style></head><body>
@@ -201,7 +201,7 @@ function spark(key,win=300){
  const h=(S.hist[key]||[]).filter(p=>p[0]>=Date.now()-win*1000);if(h.length<2)return '<svg viewBox="0 0 100 44" preserveAspectRatio="none"></svg>';
  const now=Date.now(),t0=Math.max(now-win*1000,h[0][0]),span=Math.max(1,now-t0),vs=h.map(p=>p[1]),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
  const pts=h.map(p=>`${((p[0]-t0)/span*100).toFixed(2)},${(40-(p[1]-mn)/r*36).toFixed(2)}`).join(' ');
- return `<svg viewBox="0 0 100 44" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#3182f6" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+ return `<svg viewBox="0 0 100 44" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 /* ---------- 랩 ---------- */
@@ -238,8 +238,8 @@ function trackSvg(){
  const line=xy.map(([x,y])=>`${sx(x).toFixed(2)},${sy(y).toFixed(2)}`).join(' '),cur=xy[xy.length-1];
  let gate='';const g=cfg.gate;
  if(g){const [gx,gy]=enu(g.lat,g.lon,o),h=g.hdg*Math.PI/180,px=Math.cos(h)*cfg.gateW/2,py=-Math.sin(h)*cfg.gateW/2;
-  gate=`<line x1="${sx(gx-px)}" y1="${sy(gy-py)}" x2="${sx(gx+px)}" y2="${sy(gy+py)}" stroke="#f04452" stroke-width="3" vector-effect="non-scaling-stroke"/><line x1="${sx(gx)}" y1="${sy(gy)}" x2="${sx(gx+Math.sin(h)*cfg.gateW*.4)}" y2="${sy(gy+Math.cos(h)*cfg.gateW*.4)}" stroke="#f04452" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="2 2"/>`}
- return `<svg id="trk" viewBox="0 0 100 100" style="width:100%;aspect-ratio:1/1;max-height:360px;background:#f9fafb;border-radius:12px;cursor:crosshair" data-o="${o.lat},${o.lon},${cx},${cy},${W}"><polyline points="${line}" fill="none" stroke="#3182f6" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".85"/>${gate}<circle cx="${sx(cur[0])}" cy="${sy(cur[1])}" r="1.8" fill="#191f28"/></svg>`;
+  gate=`<line x1="${sx(gx-px)}" y1="${sy(gy-py)}" x2="${sx(gx+px)}" y2="${sy(gy+py)}" stroke="#3182f6" stroke-width="3" vector-effect="non-scaling-stroke"/><line x1="${sx(gx)}" y1="${sy(gy)}" x2="${sx(gx+Math.sin(h)*cfg.gateW*.4)}" y2="${sy(gy+Math.cos(h)*cfg.gateW*.4)}" stroke="#3182f6" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="2 2"/>`}
+ return `<svg id="trk" viewBox="0 0 100 100" style="width:100%;aspect-ratio:1/1;max-height:360px;background:#f9fafb;border-radius:12px;cursor:crosshair" data-o="${o.lat},${o.lon},${cx},${cy},${W}"><polyline points="${line}" fill="none" stroke="#b0b8c1" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${gate}<circle cx="${sx(cur[0])}" cy="${sy(cur[1])}" r="1.8" fill="#191f28"/></svg>`;
 }
 function trkClick(e){
  const sv=e.currentTarget,r=sv.getBoundingClientRect(),[la,lo,cx,cy,W]=sv.dataset.o.split(',').map(Number),o={lat:la,lon:lo};
@@ -277,7 +277,7 @@ function vAuto(){
   <div class="meta"><div>EBS<b>${c.ebs==null?'—':c.ebs===1?'정상':'이상'}</b></div><div>RES<b>${c.res==null?'—':c.res===1?'연결':'끊김'}</b></div><div>속도<b>${fmt(c.spd,0)} km/h</b></div><div>SoC<b>${fmt(c.soc,0)}%</b></div></div></div>
  ${drv?'':`<div class="go ${go?'y':'n'}">${go?'출발 가능 · 모든 점검 통과':`출발 보류 · 이상 ${nBad}개${nUnk?` · 확인 못 함 ${nUnk}개`:''}`}</div>
  <section class="card" style="margin-bottom:12px"><h3>출발 전 점검</h3><div class="chk">${ck.map(x=>`<div class="${x.ok===true?'y':x.ok===false?'n':''}"><i>${x.ok===true?'✓':x.ok===false?'✕':'?'}</i><span>${esc(x.name)}<small>${esc(x.val)}</small></span></div>`).join('')}</div>
- <p class="note">"확인 못 함"은 차 컴퓨터가 그 값을 보내지 않는다는 뜻이에요. 모든 항목이 초록이어야 출발 가능으로 바뀌어요.</p></section>`}
+ <p class="note">"확인 못 함"은 차 컴퓨터가 그 값을 보내지 않는다는 뜻이에요. 모든 항목에 체크가 떠야 출발 가능으로 바뀌어요.</p></section>`}
  <div class="grid">${T('cte','경로 추종 오차','m',2)}${T('loc','위치추정 오차','m',2)}${T('cones','인식 콘','개',0)}${T('ping','통신 지연','ms',0)}${T('cpu','계산기 부하','%',0)}${T('ctemp','계산기 온도','°C',0)}${T('vmin','셀 최저 전압','V',3)}${T('tmax','배터리 최고 온도','°C',0)}</div>
  ${ev?`<p class="note">상태 변화: ${esc(ev)}</p>`:''}`;
 }
@@ -287,7 +287,7 @@ function tile(key,label,val,unit,sub,cls,big,sp){return `<div class="tile ${cls|
 function vLive(){
  const c=S.cur,al=alerts(),st=staleSec();
  const top=al[0];
- const banner=top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">● 정상 · ${S.frames}프레임 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`;
+ const banner=top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">정상 · ${S.frames}프레임 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`;
  const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null,last=S.laps[S.laps.length-1];
  const running=S.lapStart!=null?(Date.now()-S.lapStart)/1000:null;
  const mid=cfg.mode==='auto'?vAuto():`<div class="grid">
@@ -309,12 +309,12 @@ function vLive(){
     <div><div class="note">직전</div><div style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums">${fmtLap(last?.s)}</div></div>
     <div><div class="note">베스트</div><div style="font-size:22px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums">${fmtLap(best)}</div></div>
     <button data-act="lapReset" style="margin-left:auto">초기화</button></div>
-   <p class="note">${cfg.gate&&cfg.autoLap?'<b style="color:var(--blue)">GPS 자동 랩 켜짐</b> · 차가 빨간 출발선을 지나면 자동으로 찍혀요. ':'GPS가 들어오면 아래 궤적에서 출발선을 지정해 자동으로 찍을 수 있어요. '}버튼이나 스페이스바로 직접 찍어도 돼요.</p>
+   <p class="note">${cfg.gate&&cfg.autoLap?'<b style="color:var(--blue)">GPS 자동 랩 켜짐</b> · 차가 파란 출발선을 지나면 자동으로 찍혀요. ':'GPS가 들어오면 아래 궤적에서 출발선을 지정해 자동으로 찍을 수 있어요. '}버튼이나 스페이스바로 직접 찍어도 돼요.</p>
    ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th><th>방식</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td><td class="note">${esc(l.src||'')}</td></tr>`).join('')}</tbody></table>`:''}
   </section>
   <section class="card"><h3>트랙 · 자동 랩</h3>
    ${trackSvg()}
-   <p class="note">${cfg.gate?'빨간 선이 출발선, 점선이 진행 방향이에요. 궤적의 다른 곳을 누르면 옮겨져요.':S.trk.length>1?'궤적에서 출발선 위치를 눌러 주세요. 그 지점의 진행 방향에 수직으로 선이 생겨요.':''}</p>
+   <p class="note">${cfg.gate?'파란 선이 출발선, 점선이 진행 방향이에요. 궤적의 다른 곳을 누르면 옮겨져요.':S.trk.length>1?'궤적에서 출발선 위치를 눌러 주세요. 그 지점의 진행 방향에 수직으로 선이 생겨요.':''}</p>
    <div class="laps" style="margin-top:8px">
     <button data-act="gateHere">지금 차 위치를 출발선으로</button>
     ${cfg.gate?`<button data-act="autoLap">${cfg.autoLap?'자동 랩 끄기':'자동 랩 켜기'}</button><button data-act="gateClear">출발선 지우기</button>`:''}

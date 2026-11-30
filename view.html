@@ -16,9 +16,9 @@ body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Pretendard,-apple-s
 #msg{min-height:22px;color:var(--red);font-weight:600}
 .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}.hd b{font-size:20px;font-weight:800;margin-right:auto}.hd b span{color:var(--blue)}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700}
-.dot{width:8px;height:8px;border-radius:50%;background:#b0b8c1}.dot.on{background:var(--ok)}.dot.off{background:var(--red)}
+.dot{width:8px;height:8px;border-radius:50%;background:#b0b8c1}.dot.on{background:var(--ink)}.dot.off{background:var(--red)}
 .banner{border-radius:14px;padding:12px 14px;font-weight:700;font-size:15px;margin-bottom:10px}
-.banner.ok{background:#e5f8ef;color:var(--ok)}.banner.warn{background:var(--warnbg);color:#c27400}.banner.crit{background:var(--red);color:#fff}
+.banner.ok{background:var(--soft);color:var(--ink)}.banner.warn{background:var(--warnbg);color:#c27400}.banner.crit{background:var(--red);color:#fff}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tile{background:var(--soft);border-radius:16px;padding:12px 14px;border:2px solid transparent}
 .tile .l{font-size:13px;font-weight:700;color:var(--mute)}
@@ -27,7 +27,7 @@ body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Pretendard,-apple-s
 .tile.warn{background:var(--warnbg);border-color:var(--warn)}.tile.warn .v{color:#c27400}
 .tile.crit{background:var(--redbg);border-color:var(--red)}.tile.crit .v{color:var(--red)}
 .as{border-radius:16px;padding:14px 16px;margin-bottom:10px;background:var(--soft)}.as .l{font-size:12px;font-weight:700;color:var(--mute)}.as .v{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
-.as.s1{background:#fff6cc}.as.s1 .v{color:#a57a00}.as.s2{background:#e8f3ff}.as.s2 .v{color:var(--blue)}.as.s3{background:var(--red)}.as.s3 .v,.as.s3 .l{color:#fff}.as.s4{background:#e5f8ef}.as.s4 .v{color:var(--ok)}
+.as.s2 .v{color:var(--blue)}.as.s3{background:var(--red)}.as.s3 .v,.as.s3 .l{color:#fff}
 .lap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .lap div{background:var(--soft);border-radius:16px;padding:10px 12px}.lap .l{font-size:12px;color:var(--mute);font-weight:700}.lap .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 </style></head><body>
@@ -55,8 +55,8 @@ function render(){
  al.sort((x,y)=>(y.lv==='crit')-(x.lv==='crit'));
  const T=(l,k,dp,u)=>`<div class="tile ${level(thr,k,c[k])}"><div class="l">${l}</div><div class="v">${fmt(c[k],dp)}<small>${u}</small></div></div>`;
  const last=(snap.laps||[]).slice(-1)[0],run=snap.lapStart!=null?(now-snap.lapStart)/1000:null;
- $('#body').innerHTML=`${al.length?`<div class="banner ${al[0].lv}">${esc(al.map(a=>a.t).join(' · '))}</div>`:`<div class="banner ok">● 정상 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`}
- ${snap.mode==='auto'?`<div class="as s${c.as??''}"><div class="l">AS 상태${c.mission?' · '+esc(c.mission):''}${c.as!==2&&snap.go!=null?` · ${snap.go?'<b style="color:var(--ok)">출발 가능</b>':'출발 보류'}`:''}</div><div class="v">${c.as==null?'정보 없음':esc(AS_NAMES[c.as]||c.as)}</div></div>
+ $('#body').innerHTML=`${al.length?`<div class="banner ${al[0].lv}">${esc(al.map(a=>a.t).join(' · '))}</div>`:`<div class="banner ok">정상 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`}
+ ${snap.mode==='auto'?`<div class="as s${c.as??''}"><div class="l">AS 상태${c.mission?' · '+esc(c.mission):''}${c.as!==2&&snap.go!=null?` · ${snap.go?'<b style="color:var(--blue)">출발 가능</b>':'출발 보류'}`:''}</div><div class="v">${c.as==null?'정보 없음':esc(AS_NAMES[c.as]||c.as)}</div></div>
  <div class="grid">${T('추종 오차','cte',2,'m')}${T('인식 콘','cones',0,'개')}${T('SoC','soc',0,'%')}${T('계산기 온도','ctemp',0,'°C')}</div>`
  :`<div class="grid">${T('SoC','soc',0,'%')}${T('셀 최저','vmin',3,'V')}${T('셀 편차','delta',0,'mV')}${T('배터리 온도','tmax',0,'°C')}${T('인버터','vinv',1,'V')}${T('속도','spd',0,'km/h')}</div>`}
  <div class="lap"><div><div class="l">현재 랩</div><div class="v">${fmtLap(run)}</div></div><div><div class="l">직전</div><div class="v">${fmtLap(last?.s)}</div></div><div><div class="l">베스트</div><div class="v" style="color:var(--blue)">${fmtLap(snap.best)}</div></div></div>`;
