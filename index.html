@@ -61,8 +61,22 @@ textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px}
 .chk .y i{background:var(--ink)}.chk .n i{background:var(--red)}.chk .n{background:var(--redbg)}
 .chk small{display:block;font-weight:600;color:var(--mute);font-size:12px}
 .go{border-radius:16px;padding:16px 20px;font-size:22px;font-weight:800;margin-bottom:12px;text-align:center}.go.y{background:var(--blue);color:#fff}.go.n{background:var(--soft);color:var(--mute)}
-#drvSel{min-height:38px;width:auto;border-radius:999px;font-size:13px;font-weight:700;padding:6px 12px;background:var(--soft);border:0}
-#drvSel:disabled{opacity:1;color:var(--ink)}
+/* 녹화 시트 */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet{background:#fff;border-radius:24px;width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.sheet h2{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}.sheet .sub{color:var(--mute);font-size:14px;margin:0 0 18px}
+.sheet h4{margin:18px 0 8px;font-size:13px;color:var(--mute);font-weight:700}
+.drv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.drv button{display:flex;align-items:center;gap:10px;text-align:left;background:var(--soft);border:2px solid transparent;border-radius:16px;padding:12px;min-height:64px;font-weight:700;color:var(--ink)}
+.drv button:hover{background:#e9ecef}.drv button.on{border-color:var(--blue);background:var(--bluebg)}
+.drv .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:#4e5968;flex:none;font-size:14px}
+.drv small{display:block;font-weight:600;color:var(--mute);font-size:12px}.drv kbd{margin-left:auto;font:11px ui-monospace,monospace;color:var(--mute2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:#fff}
+.drv .add{background:#fff;border:2px dashed var(--line);color:var(--mute);justify-content:center}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}.kinds button{border-radius:999px;padding:8px 14px;min-height:38px;font-size:14px;background:var(--soft);font-weight:700}.kinds button.on{background:var(--ink);color:#fff}
+.sheet .go2{width:100%;margin-top:20px;min-height:56px;font-size:17px;border-radius:16px;background:var(--red);color:#fff;font-weight:800}.sheet .go2:disabled{background:var(--soft);color:#b0b8c1;cursor:not-allowed}
+.sheet .row{display:flex;gap:8px;margin-top:20px}.sheet .row button{flex:1;min-height:52px;border-radius:14px;font-size:15px;font-weight:800}
+.sumg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.sumg div{background:var(--soft);border-radius:14px;padding:10px 12px}.sumg span{display:block;font-size:12px;color:var(--mute);font-weight:600}.sumg b{font-size:20px;font-variant-numeric:tabular-nums}
+.recpill .rd{width:9px;height:9px;border-radius:50%;background:#fff;display:inline-block;margin-right:6px}.pill.rec.on .rd{animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.25}}
 .pill.rec{background:var(--ink);color:#fff}.pill.rec:hover{background:#333d4b;color:#fff}.pill.rec:disabled{background:var(--soft);color:#b0b8c1;cursor:not-allowed}
 .pill.rec.on{background:var(--red)}.pill.rec.on:hover{background:#d22030}
 .banner.latch{background:var(--redbg);color:var(--red);border:1.5px solid var(--red);font-size:15px;margin-top:-8px}
@@ -80,7 +94,7 @@ pre.log .f{color:var(--red)}
   <button class="pill" id="serBtn"><span class="dot" id="serDot"></span><span id="serTxt">수신기 연결</span></button>
   <button class="pill" id="shareBtn"><span class="dot" id="shDot"></span><span id="shTxt">폰 공유</span></button>
   <button class="pill" id="demoBtn"><span class="dot" id="demoDot"></span><span>데모</span></button>
-  <select id="drvSel" aria-label="드라이버"></select><button class="pill rec" id="recBtn" disabled title="드라이버를 먼저 고르세요">● 녹화</button>
+  <button class="pill rec recpill" id="recBtn" title="녹화 시작"><span class="rd"></span><span id="recTxt">녹화</span></button>
   <button class="pill" id="fgBtn" title="센서·경로 디버깅은 Foxglove에서">Foxglove ↗</button>
  </div>
  <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="logs.html">주행 기록</a><a href="architecture.html">구조</a><a href="#setup" data-v="setup">설정</a></nav>
@@ -130,7 +144,7 @@ const AX=[
 ];
 const axMap={};AX.forEach(c=>c.alias.forEach(a=>axMap[a]=c));
 const okv=v=>{const t=String(v).toLowerCase();return ['1','true','ok','on','armed','yes','y'].includes(t)?1:['0','false','ng','off','fail','no','n','err','error'].includes(t)?0:parseFloat(v)};
-const DEF={autoMission:'skidpad',drivers:['정창훈','조승빈'],baud:115200,mode:'ev',wsUrl:'ws://192.168.0.10:9091',fgUrl:'ws://192.168.0.10:8765',format:'auto',csvCols:'soc,vmin,vmax,tmax,vinv,spd,lat,brk',
+const DEF={kinds:['연습','가속','스키드패드','오토크로스','내구'],autoMission:'skidpad',drivers:['정창훈','조승빈'],baud:115200,mode:'ev',wsUrl:'ws://192.168.0.10:9091',fgUrl:'ws://192.168.0.10:8765',format:'auto',csvCols:'soc,vmin,vmax,tmax,vinv,spd,lat,brk',
  thr:{soc:[20,10,'low'],vmin:[3.3,3.0,'low'],delta:[100,200,'high'],tmax:[50,55,'high'],stale:[2,5,'high'],
   loc:[0.2,0.5,'high'],cte:[0.3,0.6,'high'],cpu:[85,95,'high'],ctemp:[80,90,'high'],ping:[150,400,'high']},
  autoLap:true,gate:null,gateW:20,minLap:20};
@@ -151,7 +165,7 @@ const LINK={t:[],ok:0,fail:0,lastSeq:null,got:0,lost:0,maxGap:0,lastAt:0,src:''}
 function linkNote(ok,seq){const n=Date.now();if(LINK.lastAt){const g=(n-LINK.lastAt)/1000;if(g>LINK.maxGap)LINK.maxGap=g}LINK.lastAt=n;LINK.t.push(n);while(LINK.t.length&&LINK.t[0]<n-10000)LINK.t.shift();ok?LINK.ok++:LINK.fail++;
  if(seq!=null&&Number.isFinite(seq)){if(LINK.lastSeq!=null){let d=seq-LINK.lastSeq;if(d<0)d+=65536;if(d>0&&d<1000)LINK.lost+=d-1}LINK.lastSeq=seq;LINK.got++}}
 function linkRate(){const n=Date.now(),a=LINK.t.filter(t=>t>n-5000);return a.length/5}   // 자율 시각화 상태(차 컴퓨터 JSON 또는 데모)
-const REC={on:false,id:null,driver:'',start:0,rows:0};
+const REC={on:false,id:null,driver:'',kind:'',start:0,rows:0};
 CH.forEach(c=>S.hist[c.key]=[]);S.hist.delta=[];['loc','cte','cones','cpu','ctemp','ping'].forEach(k=>S.hist[k]=[]);
 let view='live';
 
@@ -200,7 +214,7 @@ function ingest(d,raw){
  Object.assign(S.cur,d);S.last=now;S.frames++;
  for(const [k,v] of Object.entries(d)){const h=S.hist[k];if(h){h.push([now,v]);if(h.length>3000)h.shift()}}
  if(S.cur.vmax!=null&&S.cur.vmin!=null){const dl=(S.cur.vmax-S.cur.vmin)*1000;S.cur.delta=dl;S.hist.delta.push([now,dl]);if(S.hist.delta.length>3000)S.hist.delta.shift()}
- if(REC.on){S.rec.push({t:new Date(now).toISOString(),driver:REC.driver,session:REC.id,...d});REC.rows++;if(S.rec.length>400000)S.rec.shift()}
+ if(REC.on){S.rec.push({t:new Date(now).toISOString(),driver:REC.driver,kind:REC.kind,session:REC.id,...d});REC.rows++;if(S.rec.length>400000)S.rec.shift()}
  broadcast();
 }
 
@@ -431,9 +445,9 @@ function update(){
   rl.innerHTML=rows.length?rows.map(x=>`<span class="${x.ok?'':'f'}">${new Date(x.t).toTimeString().slice(0,8)}  ${esc(x.l)}</span>`).join('\n'):(S.raw.length?'조건에 맞는 줄이 없어요.':'수신기를 연결하거나 데모를 켜세요.');rl.scrollTop=rl.scrollHeight}
 }
 function vLog(){
- const ss=[...S.sessions,...(REC.on?[{id:REC.id,driver:REC.driver,start:REC.start,end:null,rows:REC.rows}]:[])];
- return `<section class="card"><h3>녹화 세션</h3><p class="note" style="margin-top:0">맨 위에서 드라이버를 고르고 <b>● 녹화</b>를 눌러야 기록이 쌓여요. 드라이버가 바뀌면 정지하고 새로 녹화하세요. 기록은 이 브라우저 메모리에만 있으니 닫기 전에 CSV로 받아 두세요.</p>
- ${ss.length?`<table style="margin-top:8px"><thead><tr><th>세션</th><th>드라이버</th><th>시작</th><th class="n">길이</th><th class="n">행</th><th class="n">랩</th><th></th></tr></thead><tbody>${ss.map(x=>`<tr><td>${x.id}</td><td><b>${esc(x.driver)}</b></td><td>${new Date(x.start).toTimeString().slice(0,8)}</td><td class="n">${fmtLap(((x.end||Date.now())-x.start)/1000)}</td><td class="n">${x.rows}</td><td class="n">${S.laps.filter(l=>l.sess===x.id).length}</td><td>${x.end?`<button data-act="csvSess" data-id="${x.id}">CSV</button>`:'<span class="note">녹화 중</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="note">아직 녹화한 세션이 없어요.</p>'}
+ const ss=[...S.sessions,...(REC.on?[{id:REC.id,driver:REC.driver,kind:REC.kind,start:REC.start,end:null,rows:REC.rows}]:[])];
+ return `<section class="card"><h3>녹화 세션</h3><p class="note" style="margin-top:0">맨 위 <b>녹화</b>를 누르고 드라이버와 세션 종류를 골라야 기록이 쌓여요. 드라이버가 바뀌면 녹화 버튼 → 다음 드라이버 이름 (두 번 탭). 기록은 이 브라우저 메모리에만 있으니 닫기 전에 CSV로 받아 두세요.</p>
+ ${ss.length?`<table style="margin-top:8px"><thead><tr><th>세션</th><th>드라이버</th><th>종류</th><th>시작</th><th class="n">길이</th><th class="n">행</th><th class="n">랩</th><th></th></tr></thead><tbody>${ss.map(x=>`<tr><td>${x.id}</td><td><b>${esc(x.driver)}</b></td><td>${esc(x.kind||'')}</td><td>${new Date(x.start).toTimeString().slice(0,8)}</td><td class="n">${fmtLap(((x.end||Date.now())-x.start)/1000)}</td><td class="n">${x.rows}</td><td class="n">${S.laps.filter(l=>l.sess===x.id).length}</td><td>${x.end?`<button data-act="csvSess" data-id="${x.id}">CSV</button>`:'<span class="note">녹화 중</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="note">아직 녹화한 세션이 없어요.</p>'}
  <div class="laps" style="margin-top:10px"><button class="pri" data-act="csv">전체 데이터 CSV (${S.rec.length}행)</button><button data-act="lapcsv">랩 CSV (${S.laps.length}랩)</button><button data-act="clear">기록 비우기</button></div></section>`;
 }
 function vSetup(){
@@ -491,18 +505,49 @@ async function serClose(){serOn=false;try{await reader?.cancel()}catch(e){}try{a
 $('#serBtn').addEventListener('click',serConnect);
 navigator.serial?.addEventListener?.('disconnect',()=>{if(serOn){serOn=false;setSer('off','수신기 빠짐');toast('수신기가 빠졌어요')}});
 
-/* ---------- 녹화 (드라이버 필수) ---------- */
-let recT=null;
-function drvOpts(){const sel=$('#drvSel'),v=sel.value||REC.driver;sel.innerHTML='<option value="">드라이버 선택</option>'+cfg.drivers.map(d=>`<option ${d===v?'selected':''}>${esc(d)}</option>`).join('');recUi()}
-function recUi(){const b=$('#recBtn'),sel=$('#drvSel');sel.disabled=REC.on;
- if(REC.on){b.disabled=false;b.classList.add('on');b.textContent=`■ 정지 · ${REC.driver} · ${fmtLap((Date.now()-REC.start)/1000).replace(/\.\d+$/,'')}`;b.title='녹화 멈추기'}
- else{b.classList.remove('on');b.textContent='● 녹화';b.disabled=!sel.value;b.title=sel.value?`${sel.value} 드라이버로 녹화 시작`:'드라이버를 먼저 고르세요'}}
-$('#drvSel').addEventListener('change',recUi);
-$('#recBtn').addEventListener('click',()=>{
- if(REC.on){S.sessions.push({id:REC.id,driver:REC.driver,start:REC.start,end:Date.now(),rows:REC.rows});REC.on=false;clearInterval(recT);toast(`녹화 멈춤 · ${REC.driver} · ${REC.rows}행`);recUi();broadcast(true);if(view==='log')render();return}
- const d=$('#drvSel').value;if(!d){toast('드라이버를 먼저 고르세요');return}
- Object.assign(REC,{on:true,id:S.sessions.length+1,driver:d,start:Date.now(),rows:0});recT=setInterval(recUi,1000);toast(`녹화 시작 · ${d}`);recUi();broadcast(true);if(view==='log')render();
+/* ---------- 녹화 (드라이버 필수) ----------
+ * 녹화 버튼 → 시트: 드라이버 카드(숫자키 1~9) + 세션 종류 → 시작
+ * 녹화 중 버튼 → 시트: 요약 + [드라이버 교대] (정지하고 바로 다음 드라이버 고르기) · [정지]
+ */
+let recT=null,SH={drv:'',kind:'',mode:'start'};
+const ini=n=>String(n||'?').trim().slice(-2);
+const AVC=['#3182f6','#191f28','#00a37a','#e8890c','#7c5cff','#f04452'];const avc=d=>AVC[Math.max(0,cfg.drivers.indexOf(d))%AVC.length];
+function drvStats(d){const ss=S.sessions.filter(x=>x.driver===d);if(!ss.length)return '오늘 기록 없음';const ms=ss.reduce((a,x)=>a+(x.end-x.start),0),last=ss[ss.length-1];return `오늘 ${ss.length}회 · ${Math.round(ms/60000)}분 · 마지막 ${new Date(last.end).toTimeString().slice(0,5)}`}
+function recUi(){const b=$('#recBtn');b.classList.toggle('on',REC.on);
+ $('#recTxt').textContent=REC.on?`${REC.driver} · ${fmtLap((Date.now()-REC.start)/1000).replace(/\.\d+$/,'')}`:'녹화';b.title=REC.on?'녹화 중 · 눌러서 정지 또는 드라이버 교대':'녹화 시작'}
+function drvOpts(){recUi()}
+function sheet(html){closeSheet();const bg=document.createElement('div');bg.className='sheet-bg';bg.id='sheet';bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;bg.addEventListener('click',e=>{if(e.target===bg)closeSheet()});document.body.appendChild(bg)}
+function closeSheet(){const x=$('#sheet');if(x)x.remove()}
+function drvCards(prev){return cfg.drivers.map((d,i)=>`<button data-drv="${esc(d)}" ${prev===d?'style="opacity:.55"':''}><span class="av" style="background:${avc(d)}">${esc(ini(d))}</span><span>${esc(d)}<small>${prev===d?'방금 탄 드라이버':drvStats(d)}</small></span>${i<9?`<kbd>${i+1}</kbd>`:''}</button>`).join('')}
+function kindChips(){return `<div class="kinds">${cfg.kinds.map(k=>`<button data-kind="${esc(k)}" class="${SH.kind===k?'on':''}">${esc(k)}</button>`).join('')}</div>`}
+// 녹화 → 이름 한 번: 바로 시작 (세션 종류는 지난번 값 유지)
+function startSheet(prev){
+ SH.mode='start';if(!cfg.kinds.includes(SH.kind))SH.kind=REC.kind||cfg.kinds[0];
+ sheet(`<h2>${prev?'다음 드라이버':'누가 운전하나요?'}</h2><p class="sub">${prev?`${esc(prev)} 녹화를 저장했어요. `:''}이름을 누르면 바로 녹화가 시작돼요.</p>
+  <div class="drv">${drvCards(prev)}<button class="add" data-drvadd>+ 추가</button></div>
+  <h4>세션 종류 · 지난번 값이 유지돼요</h4>${kindChips()}`);
+}
+// 녹화 중 → 다음 드라이버 이름 한 번: 저장하고 바로 교대
+function stopSheet(){
+ SH.mode='swap';const dur=(Date.now()-REC.start)/1000,laps=S.laps.filter(l=>l.sess===REC.id);const best=laps.length?Math.min(...laps.map(l=>l.s)):null;
+ sheet(`<h2>녹화 중 · ${esc(REC.driver)}</h2><p class="sub">${esc(REC.kind)} · ${fmtLap(dur).replace(/\.\d+$/,'')} · ${laps.length}랩${best!=null?` · 베스트 ${fmtLap(best)}`:''}</p>
+  <h4>교대할 드라이버를 누르면 저장하고 바로 이어서 녹화해요</h4><div class="drv">${drvCards(REC.driver)}</div>
+  <div class="row"><button data-recstop style="background:var(--red);color:#fff">녹화 정지</button><button data-recclose style="background:var(--soft)">닫기</button></div>`);
+}
+function recStop(){S.sessions.push({id:REC.id,driver:REC.driver,kind:REC.kind,start:REC.start,end:Date.now(),rows:REC.rows});const d=REC.driver;REC.on=false;clearInterval(recT);recUi();broadcast(true);if(view==='log')render();return d}
+function recStart(){Object.assign(REC,{on:true,id:S.sessions.length+1,driver:SH.drv,kind:SH.kind,start:Date.now(),rows:0});recT=setInterval(recUi,1000);closeSheet();toast(`● 녹화 · ${REC.driver} · ${REC.kind}`);recUi();broadcast(true);if(view==='log')render()}
+$('#recBtn').addEventListener('click',()=>REC.on?stopSheet():(SH.drv=SH.drv&&cfg.drivers.includes(SH.drv)?SH.drv:'',startSheet()));
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-drv],[data-kind],[data-drvadd],[data-recgo],[data-recstop],[data-recswap],[data-recclose]');if(!t||!$('#sheet'))return;
+ if(t.dataset.drv!=null){const d=t.dataset.drv;if(SH.mode==='swap'){if(d===REC.driver){closeSheet();return}recStop()}SH.drv=d;recStart()}
+ else if(t.dataset.kind!=null){SH.kind=t.dataset.kind;$$('[data-kind]').forEach(b=>b.classList.toggle('on',b===t))}
+ else if(t.hasAttribute('data-drvadd')){const n=(prompt('드라이버 이름')||'').trim();if(n&&!cfg.drivers.includes(n)){cfg.drivers.push(n);saveCfg()}if(n){SH.drv=n;recStart()}}
+ else if(t.hasAttribute('data-recgo')&&SH.drv)recStart();
+ else if(t.hasAttribute('data-recstop')){const d=recStop();closeSheet();toast(`녹화 저장 · ${d}`)}
+ else if(t.hasAttribute('data-recclose'))closeSheet();
 });
+document.addEventListener('keydown',e=>{if(!$('#sheet'))return;if(e.key==='Escape'){closeSheet();return}
+ if(/^[1-9]$/.test(e.key)){const d=cfg.drivers[+e.key-1];if(!d)return;e.preventDefault();if(SH.mode==='swap'){if(d===REC.driver)return;recStop()}SH.drv=d;recStart()}},true);
 drvOpts();
 window.LO={rec:()=>S.rec,snap:f=>snapshot(f)};
 /* ---------- 모드 ---------- */
@@ -620,7 +665,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='gateClear'){cfg.gate=null;saveCfg();render()}
  else if(a==='autoLap'){cfg.autoLap=!cfg.autoLap;saveCfg();render()}
  else if(a==='lapReset'){S.laps=[];S.lapStart=null;render()}
- else if(a==='csv'||a==='csvSess'){const sid=a==='csvSess'?+b.dataset.id:null,rows=sid?S.rec.filter(r=>r.session===sid):S.rec,ss=S.sessions.find(x=>x.id===sid);const keys=['t','driver','session','lap',...CH.map(c=>c.key),'glat','glon',...AX.map(c=>c.key)];dl(ss?`lighton_s${sid}_${ss.driver}_${stamp(ss.start)}.csv`:`lighton_${stamp()}.csv`,[keys.join(','),...rows.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
+ else if(a==='csv'||a==='csvSess'){const sid=a==='csvSess'?+b.dataset.id:null,rows=sid?S.rec.filter(r=>r.session===sid):S.rec,ss=S.sessions.find(x=>x.id===sid);const keys=['t','driver','kind','session','lap',...CH.map(c=>c.key),'glat','glon',...AX.map(c=>c.key)];dl(ss?`lighton_s${sid}_${ss.driver}_${stamp(ss.start)}.csv`:`lighton_${stamp()}.csv`,[keys.join(','),...rows.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
  else if(a==='lapcsv'){dl(`lighton_laps_${stamp()}.csv`,['lap,time_s,soc,vmin,tmax,driver,source',...S.laps.map(l=>[l.n,l.s.toFixed(3),l.soc,l.vmin,l.tmax,l.driver||'',l.src].map(csvq).join(','))].join('\n'))}
  else if(a==='clear'){if(REC.on){toast('녹화를 멈춘 뒤 비울 수 있어요');return}S.rec=[];S.sessions=[];render();toast('기록을 비웠어요')}
  else if(a==='probe'){const r=parseLine($('#probe').value);$('#probeOut').textContent=r?JSON.stringify(r,null,1):'인식된 값이 없어요. 형식이나 이름을 확인하세요.'}
@@ -628,7 +673,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 });
 document.addEventListener('click',e=>{const t=e.target.closest('#trk');if(t)trkClick({currentTarget:t,clientX:e.clientX,clientY:e.clientY})});
 document.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-gw]')){const v=+t.value;if(v>=2){cfg.gateW=v;saveCfg()}}else if(t.matches('[data-ml]')){const v=+t.value;if(v>=1){cfg.minLap=v;saveCfg()}}});
-document.addEventListener('keydown',e=>{if(view==='live'&&e.key===' '&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();markLap()}});
+document.addEventListener('keydown',e=>{if(view==='live'&&e.key===' '&&!$('#sheet')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();markLap()}});
 addEventListener('beforeunload',e=>{if(REC.on||S.rec.length>50){e.preventDefault();e.returnValue=''}});
 route();
 }
