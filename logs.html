@@ -37,8 +37,8 @@ a.btn,button{font:inherit;font-weight:700;border:0;background:var(--soft);color:
  <section class="card"><h3>세션별 에너지</h3><canvas id="ov" style="height:170px"></canvas>
   <p class="note">막대 = 세션에서 쓴 에너지(kWh). 2026년 8월 시험 주행(로거 + 에너지미터 정렬)과 FSK 내구(에너지미터만)예요.</p></section>
 
- <section class="card"><h3>세션</h3><div class="scroll"><table><thead><tr><th>날짜</th><th>시작</th><th>구분</th><th class="n">길이</th><th class="n">주행</th><th class="n">에너지</th><th class="n">kWh/주행분</th><th class="n">최대 전력</th><th class="n">최대 전류</th><th>정렬</th></tr></thead><tbody id="list"></tbody></table></div>
-  <p class="note">정렬: <b>정밀</b> 시계 오차를 데이터로 맞춤 · <b>보통</b> 시계 오차 6.7% 고정, 시차만 맞춤 · <b>불확실</b> 잔차 2초 초과 · <b>미터만</b> 로거 없음(대회 날). 로거 시계가 에너지미터보다 약 6.7% 느려 모두 미터 시각으로 다시 맞췄어요.</p></section>
+ <section class="card"><h3>세션</h3><div class="scroll"><table><thead><tr><th>날짜</th><th>시작</th><th>구분</th><th class="n">길이</th><th class="n">부하 시간</th><th class="n">에너지</th><th class="n">kWh/분</th><th class="n">최대 전력</th><th class="n">최대 전류</th><th>정렬</th></tr></thead><tbody id="list"></tbody></table></div>
+  <p class="note">부하 시간 = 전류가 5 A를 넘은 시간(타력 주행·정지는 빠짐). FSK 내구는 드라이버 교대 때 전원을 내려 드라이버별로 파일이 나뉘어요. 정렬: <b>정밀</b> 시계 오차를 데이터로 맞춤 · <b>보통</b> 시계 오차 6.7% 고정, 시차만 맞춤 · <b>불확실</b> 잔차 2초 초과 · <b>미터만</b> 로거 없음(대회 날). 로거 시계가 에너지미터보다 약 6.7% 느려 모두 미터 시각으로 다시 맞췄어요.</p></section>
 
  <section id="detail" hidden>
   <div class="hd"><h2 id="dTitle"></h2><span class="q" id="dQ"></span><span class="note" id="dSub" style="margin:0"></span><a class="btn" id="dCsv" download style="margin-left:auto">CSV 받기</a></div>
@@ -75,7 +75,7 @@ function overview(){
  $('#ov').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-L)/bw);if(IDX[i])open(IDX[i])};
 }
 function list(){
- $('#list').innerHTML=IDX.map((s,i)=>`<tr data-i="${i}" class="${s===cur?'on':''}"><td>${esc(s.date)}</td><td>${esc(s.start)}</td><td>${esc(s.kind)}</td><td class="n">${s.min.toFixed(1)}분</td><td class="n">${s.drive_min.toFixed(1)}분</td><td class="n"><b>${s.kwh.toFixed(2)}</b> kWh</td><td class="n">${s.drive_min>1?(s.kwh/s.drive_min).toFixed(3):'—'}</td><td class="n">${s.pmax.toFixed(1)} kW</td><td class="n">${Math.round(s.imax)} A</td><td><span class="q ${s.quality==='불확실'?'x':''}">${esc(s.quality)}</span></td></tr>`).join('');
+ $('#list').innerHTML=IDX.map((s,i)=>`<tr data-i="${i}" class="${s===cur?'on':''}"><td>${esc(s.date)}</td><td>${esc(s.start)}</td><td>${esc(s.kind)}</td><td class="n">${s.min.toFixed(1)}분</td><td class="n">${s.drive_min.toFixed(1)}분</td><td class="n"><b>${s.kwh.toFixed(2)}</b> kWh</td><td class="n">${s.min>1?(s.kwh/s.min).toFixed(3):'—'}</td><td class="n">${s.pmax.toFixed(1)} kW</td><td class="n">${Math.round(s.imax)} A</td><td><span class="q ${s.quality==='불확실'?'x':''}">${esc(s.quality)}</span></td></tr>`).join('');
 }
 $('#list').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr)open(IDX[+tr.dataset.i])});
 
@@ -89,7 +89,7 @@ async function open(s){
  $('#detail').hidden=false;$('#dTitle').textContent=`${s.date} ${s.start} · ${s.kind}`;$('#dQ').textContent='정렬 '+s.quality;$('#dQ').className='q '+(s.quality==='불확실'?'x':'');
  $('#dSub').textContent=s.clock?`로거 시계 ${s.clock}% 느림 보정${s.rms!=null?` · 정렬 잔차 ${s.rms}초`:''}`:'';$('#dCsv').href=`data/${s.id}.csv`;$('#dCsv').setAttribute('download',`lighton_${s.id}.csv`);
  const P=cols.P,I=cols.I;let pa=0,na=0;for(let i=0;i<D.n;i++)if(Math.abs(I[i])>5){pa+=P[i];na++}
- const st=[['에너지',s.kwh.toFixed(2),'kWh'],['주행 시간',s.drive_min.toFixed(1),'분'],['주행 중 평균 전력',na?(pa/na).toFixed(1):'—','kW'],['최대 전력',s.pmax.toFixed(1),'kW'],['최대 전류',Math.round(s.imax),'A'],['주행분당 에너지',s.drive_min>1?(s.kwh/s.drive_min).toFixed(3):'—','kWh']];
+ const st=[['에너지',s.kwh.toFixed(2),'kWh'],['기록 길이',s.min.toFixed(1),'분'],['부하 중 평균 전력',na?(pa/na).toFixed(1):'—','kW'],['최대 전력',s.pmax.toFixed(1),'kW'],['최대 전류',Math.round(s.imax),'A'],['부하 시간 (|I|>5A)',s.drive_min.toFixed(1),'분']];
  $('#dStats').innerHTML=st.map(([l,v,u])=>`<div class="stat"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
  laps();charts();$('#detail').scrollIntoView({behavior:'smooth',block:'start'});
 }
