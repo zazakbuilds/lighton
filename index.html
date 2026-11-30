@@ -65,6 +65,10 @@ textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px}
 #drvSel:disabled{opacity:1;color:var(--ink)}
 .pill.rec{background:var(--ink);color:#fff}.pill.rec:hover{background:#333d4b;color:#fff}.pill.rec:disabled{background:var(--soft);color:#b0b8c1;cursor:not-allowed}
 .pill.rec.on{background:var(--red)}.pill.rec.on:hover{background:#d22030}
+.banner.latch{background:var(--redbg);color:var(--red);border:1.5px solid var(--red);font-size:15px;margin-top:-8px}
+.ack{margin-left:auto;min-height:34px;padding:6px 14px;background:var(--red);color:#fff;border-radius:10px;font-size:13px}.ack.arm{background:#a3111f}
+.lchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}.lchips div{background:var(--soft);border-radius:12px;padding:8px 10px}.lchips span{display:block;font-size:12px;color:var(--mute);font-weight:600}.lchips b{font-size:18px;font-variant-numeric:tabular-nums}.lchips .w b{color:#c27400}.lchips .c b{color:var(--red)}
+pre.log .f{color:var(--red)}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row2{grid-template-columns:1fr}}
 @media(max-width:520px){.wrap{padding:12px}.tile{padding:14px}.tile.big{grid-column:span 2}}
 </style></head><body>
@@ -137,7 +141,16 @@ const aliasMap={};CH.forEach(c=>c.alias.forEach(a=>aliasMap[a.toLowerCase()]=c.k
 /* ---------- 상태 ---------- */
 const S={cur:{},last:0,hist:{},rec:[],raw:[],laps:[],lapStart:null,frames:0,trk:[],lapSrc:'',events:[],sessions:[]};
 // 녹화: 드라이버를 골라야 시작할 수 있음. 녹화 중인 줄·랩에만 드라이버와 세션 번호가 붙음
-let VIZ=null;   // 자율 시각화 상태(차 컴퓨터 JSON 또는 데모)
+let VIZ=null;
+// 위험 경고 래치: 한 번 위험이 뜨면 피트가 두 번 눌러 확인할 때까지 남김(값이 돌아와도)
+const LATCH=new Map();let ackArm=0;
+function latchUpdate(al){const now=Date.now();al.forEach(a=>{if(a.lv!=='crit'||!a.k)return;const L=LATCH.get(a.k);if(!L){LATCH.set(a.k,{k:a.k,t:a.t,first:now,last:now,n:1,active:true});beep()}else{L.last=now;if(!L.active){L.n++;L.active=true;beep()}L.t=a.t}});
+ LATCH.forEach(L=>{if(!al.some(a=>a.k===L.k&&a.lv==='crit'))L.active=false})}
+// 링크 진단
+const LINK={t:[],ok:0,fail:0,lastSeq:null,got:0,lost:0,maxGap:0,lastAt:0,src:''};
+function linkNote(ok,seq){const n=Date.now();if(LINK.lastAt){const g=(n-LINK.lastAt)/1000;if(g>LINK.maxGap)LINK.maxGap=g}LINK.lastAt=n;LINK.t.push(n);while(LINK.t.length&&LINK.t[0]<n-10000)LINK.t.shift();ok?LINK.ok++:LINK.fail++;
+ if(seq!=null&&Number.isFinite(seq)){if(LINK.lastSeq!=null){let d=seq-LINK.lastSeq;if(d<0)d+=65536;if(d>0&&d<1000)LINK.lost+=d-1}LINK.lastSeq=seq;LINK.got++}}
+function linkRate(){const n=Date.now(),a=LINK.t.filter(t=>t>n-5000);return a.length/5}   // 자율 시각화 상태(차 컴퓨터 JSON 또는 데모)
 const REC={on:false,id:null,driver:'',start:0,rows:0};
 CH.forEach(c=>S.hist[c.key]=[]);S.hist.delta=[];['loc','cte','cones','cpu','ctemp','ping'].forEach(k=>S.hist[k]=[]);
 let view='live';
@@ -164,7 +177,7 @@ function parseLine(line){
   if(lk==='lat'&&Math.abs(n)>10){out.glat=n;continue}
   const ax=axMap[lk];
   if(ax){if(ax.str)out[ax.key]=String(v);else if(ax.key==='as'){const m=AS_MAP[String(v).toLowerCase()];const x=m!=null?m:parseFloat(v);if(Number.isFinite(x))out.as=x}else{const x=okv(v);if(Number.isFinite(x))out[ax.key]=x}continue} // 'lat'이 10보다 크면 횡가속도가 아니라 위도로 봄
-  const key=aliasMap[lk];if(key&&Number.isFinite(n))out[key]=n;else if(lk==='lap'&&v)out.lapEvent=1}
+  const key=aliasMap[lk];if(key&&Number.isFinite(n))out[key]=n;else if(lk==='lap'&&v)out.lapEvent=1;else if((lk==='seq'||lk==='cnt'||lk==='pkt')&&Number.isFinite(n))out.seq=n}
  return Object.keys(out).length?out:null;
 }
 const GPSK={glat:['glat','gps_lat','latitude','gpslat','la'],glon:['glon','gps_lon','lon','lng','long','longitude','gpslon','lo_g']};
@@ -179,7 +192,8 @@ function parseNMEA(line){
 function ingest(d,raw){
  const now=Date.now();
  if(d&&d.as!=null&&d.as!==S.cur.as&&S.cur.as!=null){S.events.push({t:now,as:d.as});if(S.events.length>50)S.events.shift();if(d.as===3)beep()}
- if(raw!=null){S.raw.push(raw);if(S.raw.length>200)S.raw.shift()}
+ if(raw!=null){S.raw.push({t:now,l:raw,ok:!!d});if(S.raw.length>400)S.raw.shift();linkNote(!!d,d&&d.seq)}
+ if(d&&d.seq!=null)delete d.seq;
  if(!d)return;
  if(d.lapEvent)markLap(now,'신호');delete d.lapEvent;
  if(d.glat!=null&&d.glon!=null)gpsFix(d.glat,d.glon,now);
@@ -196,15 +210,15 @@ function staleSec(){return S.last?(Date.now()-S.last)/1000:Infinity}
 function alerts(){
  const a=[],c=S.cur,st=staleSec();
  if(!S.last)return [{lv:'warn',t:'아직 받은 데이터가 없어요'}];
- const sl=level('stale',st);if(sl)a.push({lv:sl,t:`데이터 끊김 ${st.toFixed(1)}초`});
+ const sl=level('stale',st);if(sl)a.push({k:'stale',lv:sl,t:`데이터 끊김 ${st.toFixed(1)}초`});
  const map=[['soc',`SoC ${fmt(c.soc,0)}%`],['vmin',`셀 최저 ${fmt(c.vmin,3)} V`],['delta',`셀 편차 ${fmt(c.delta,0)} mV`],['tmax',`배터리 ${fmt(c.tmax,0)}°C`]];
- map.forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({lv,t})});
+ map.forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({k,lv,t})});
  if(cfg.mode==='auto'){
-  if(c.as===3)a.push({lv:'crit',t:'AS 비상 정지'});
-  if(c.ebs===0)a.push({lv:'crit',t:'EBS 이상'});
-  if(c.res===0)a.push({lv:'crit',t:'RES 연결 끊김'});
-  if(c.as===2){if(c.lidar===0)a.push({lv:'crit',t:'LiDAR 끊김'});if(c.cam===0)a.push({lv:'crit',t:'카메라 끊김'});
-   [['cte',`추종 오차 ${fmt(c.cte,2)} m`],['loc',`위치추정 오차 ${fmt(c.loc,2)} m`],['cpu',`계산기 부하 ${fmt(c.cpu,0)}%`],['ctemp',`계산기 ${fmt(c.ctemp,0)}°C`],['ping',`지연 ${fmt(c.ping,0)} ms`]].forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({lv,t})})}
+  if(c.as===3)a.push({k:'as',lv:'crit',t:'AS 비상 정지'});
+  if(c.ebs===0)a.push({k:'ebs',lv:'crit',t:'EBS 이상'});
+  if(c.res===0)a.push({k:'res',lv:'crit',t:'RES 연결 끊김'});
+  if(c.as===2){if(c.lidar===0)a.push({k:'lidar',lv:'crit',t:'LiDAR 끊김'});if(c.cam===0)a.push({k:'cam',lv:'crit',t:'카메라 끊김'});
+   [['cte',`추종 오차 ${fmt(c.cte,2)} m`],['loc',`위치추정 오차 ${fmt(c.loc,2)} m`],['cpu',`계산기 부하 ${fmt(c.cpu,0)}%`],['ctemp',`계산기 ${fmt(c.ctemp,0)}°C`],['ping',`지연 ${fmt(c.ping,0)} ms`]].forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({k,lv,t})})}
  }
  return a.sort((x,y)=>(y.lv==='crit')-(x.lv==='crit'));
 }
@@ -358,7 +372,7 @@ function lapCard(){
    ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th><th>드라이버</th><th>방식</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td><td>${esc(l.driver||'—')}</td><td class="note">${esc(l.src||'')}</td></tr>`).join('')}</tbody></table>`:''}`;
 }
 function vLive(){
- return `<div id="rBan"></div><div id="rTop"></div>${cfg.mode==='auto'?vizCard():''}
+ return `<div id="rBan"></div><div id="rLatch"></div><div id="rTop"></div>${cfg.mode==='auto'?vizCard():''}
  <div class="grid">${TILES[cfg.mode].map(tileHTML).join('')}</div><p class="note" id="rEv"></p>
  <div class="row2">
   <section class="card" id="rLap"></section>
@@ -372,12 +386,15 @@ function vLive(){
    </div>
   </section>
   <section class="card"><h3>g-g 선도 <span class="note" style="font-weight:600">최근 30초</span></h3><canvas id="ggLive" style="width:100%;height:300px"></canvas><p class="note">가로 횡가속도, 세로 종가속도(위 가속 · 아래 제동). 원은 0.5 g 간격, 파란 점이 지금이에요.</p></section>
-  <section class="card"><h3>수신 원본</h3><pre class="log" id="rawlog"></pre></section>
+  <section class="card"><h3>링크 상태</h3><div class="lchips" id="lchips"></div>
+   <div class="laps" style="margin-bottom:8px"><input id="logq" placeholder="원본 거르기 (예: soc, vmin)" style="flex:1;min-width:140px"><button data-act="failOnly" id="failBtn">해석 실패만</button><button data-act="linkReset">통계 초기화</button></div>
+   <pre class="log" id="rawlog"></pre><p class="note">패킷 손실은 데이터에 <code>seq</code>(일련번호)가 있을 때만 계산돼요. 송신 쪽에서 줄마다 seq를 붙이면 LoRa 손실률을 바로 볼 수 있어요.</p></section>
  </div>`;
 }
 // 바뀐 부분만 다시 씀
 const put=(el,html)=>{if(el&&el._h!==html){el._h=html;el.innerHTML=html}};
-let trkAt=0,rawN=-1;
+let trkAt=0,rawN=-1;const LOGF={fail:false,q:''};
+document.addEventListener('input',e=>{if(e.target.id==='logq'){LOGF.q=e.target.value.trim().toLowerCase();rawN=-1;update()}});
 function ggLive(){
  const cv=$('#ggLive');if(!cv)return;const r=cv.getBoundingClientRect();if(!r.width)return;const dpr=devicePixelRatio||1,W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,r.width,r.height);const sz=Math.min(r.width,r.height),cx=r.width/2,cy=r.height/2,G=2,R_=sz/2-16,K=v=>v/G*R_;
@@ -393,6 +410,9 @@ function update(){
  if(view!=='live')return;ggLive();
  if(cfg.mode==='auto'&&window.AV){const cv=$('#viz');if(cv)AV.draw(cv,VIZ);put($('#vizSide'),VIZ?AV.progressHTML(VIZ,esc):'<p class="note">데모를 켜거나 차 컴퓨터를 연결하세요.</p>')}
  const c=S.cur,al=alerts(),st=staleSec(),top=al[0];
+ latchUpdate(al);const lat=[...LATCH.values()].filter(L=>!L.active);
+ const hhmm=t=>new Date(t).toTimeString().slice(0,8);
+ put($('#rLatch'),lat.length?`<div class="banner latch">■ 지난 위험 ${lat.length}건 · ${esc(lat.map(L=>`${L.t} (${hhmm(L.first)}${L.n>1?` 외 ${L.n-1}번`:''})`).join(' · '))}<button data-act="ack" class="ack ${ackArm>Date.now()?'arm':''}">${ackArm>Date.now()?'한 번 더 누르면 확인':'확인'}</button></div>`:'');
  put($('#rBan'),top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">정상 · ${S.frames}프레임 · ${st<1?'방금':Math.floor(st)+'초 전'} 수신</div>`);
  put($('#rTop'),cfg.mode==='auto'?autoTop():'');
  TILES[cfg.mode].forEach(t=>{const el=$(`[data-t="${t.k}"]`);if(!el)return;const lv=level(t.k,c[t.k]);
@@ -402,7 +422,13 @@ function update(){
  put($('#rEv'),ev?'상태 변화: '+esc(ev):'');
  const lc=$('#rLap');if(lc){const k=S.laps.length+'|'+S.lapStart+'|'+cfg.gate+cfg.autoLap;if(lc._k!==k){lc._k=k;lc.innerHTML=lapCard()}}
  const n=Date.now();if(n-trkAt>500){trkAt=n;put($('#rTrk'),trackSvg())}
- const rl=$('#rawlog');if(rl&&rawN!==S.frames){rawN=S.frames;rl.textContent=S.raw.slice(-60).join('\n')||'수신기를 연결하거나 데모를 켜세요.';rl.scrollTop=rl.scrollHeight}
+ const lch=$('#lchips');if(lch){const r=linkRate(),tot=LINK.ok+LINK.fail,fr=tot?LINK.fail/tot:0,loss=LINK.got+LINK.lost?LINK.lost/(LINK.got+LINK.lost):null,ago=LINK.lastAt?(Date.now()-LINK.lastAt)/1000:null;
+  const C=(cls,l,v)=>`<div class="${cls}"><span>${l}</span><b>${v}</b></div>`;
+  lch.innerHTML=C(r<1&&LINK.lastAt?'c':r<3&&LINK.lastAt?'w':'','수신 줄 / 초',r.toFixed(1))+C(loss==null?'':loss>.2?'c':loss>.05?'w':'','패킷 손실',loss==null?'seq 없음':(loss*100).toFixed(1)+'%')+C(fr>.2?'c':fr>.02?'w':'','해석 실패',`${LINK.fail} / ${tot}`)+
+   C(ago!=null&&ago>5?'c':ago!=null&&ago>2?'w':'','마지막 수신',ago==null?'—':ago<1?'방금':ago.toFixed(1)+'초 전')+C(LINK.maxGap>5?'c':LINK.maxGap>2?'w':'','최대 끊김',LINK.maxGap?LINK.maxGap.toFixed(1)+'초':'—')+C('','받은 값 / 줄',tot?(S.frames/tot).toFixed(2):'—')}
+ const rl=$('#rawlog');if(rl&&rawN!==S.raw.length+(LOGF.fail?1e6:0)+LOGF.q.length){rawN=S.raw.length+(LOGF.fail?1e6:0)+LOGF.q.length;const fb=$('#failBtn');if(fb)fb.classList.toggle('pri',LOGF.fail);
+  const rows=S.raw.filter(x=>(!LOGF.fail||!x.ok)&&(!LOGF.q||x.l.toLowerCase().includes(LOGF.q))).slice(-80);
+  rl.innerHTML=rows.length?rows.map(x=>`<span class="${x.ok?'':'f'}">${new Date(x.t).toTimeString().slice(0,8)}  ${esc(x.l)}</span>`).join('\n'):(S.raw.length?'조건에 맞는 줄이 없어요.':'수신기를 연결하거나 데모를 켜세요.');rl.scrollTop=rl.scrollHeight}
 }
 function vLog(){
  const ss=[...S.sessions,...(REC.on?[{id:REC.id,driver:REC.driver,start:REC.start,end:null,rows:REC.rows}]:[])];
@@ -543,6 +569,7 @@ async function demoToggle(){
    line=line.replace(/spd=[\d.]+/,'spd='+(st.v*3.6).toFixed(0));
    line+=`,as=${st.as},mission=${st.mission},ebs=1,res=1,gnss=4,loc=${(0.04+0.02*Math.abs(Math.sin(k/50))).toFixed(2)},cte=${st.cte.toFixed(2)},cones=${st.seen.length},cpu=${Math.round(st.as===2?60+15*Math.random():25)},ctemp=${Math.round(55+k/600)},ping=${Math.round(30+20*Math.random())},lidar=1,cam=1`}
   else if(cfg.mode==='auto'){const as=k<40?1:2,ld=Math.min(1,Math.abs(+(line.match(/lat=([-\d.]+)/)||[0,0])[1]));line+=`,as=${as},mission=trackdrive,ebs=1,res=1,gnss=4,loc=${(0.05+0.03*Math.abs(Math.sin(k/70))).toFixed(2)},cte=${(as===2?0.06+0.15*ld:0).toFixed(2)},cones=${Math.round(10+6*(1-ld))},cpu=${Math.round(as===2?55+25*ld:20)},ctemp=${Math.round(55+k/600)},ping=${Math.round(30+20*Math.random())},lidar=1,cam=1`}
+  line+=`,seq=${k%65536}`;if(Math.random()<0.03)return;   // 데모: LoRa처럼 약 3% 손실
   ingest(parseLine(line),line);soft()},100);
 }
 $('#demoBtn').addEventListener('click',demoToggle);
@@ -566,7 +593,7 @@ $('#shareBtn').addEventListener('click',share);
 function snapshot(full){
  const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null,ck=cfg.mode==='auto'?checks():null;
  const m={t:'s',mode:cfg.mode,go:ck?ck.every(x=>x.ok===true):null,checks:ck,alerts:alerts(),events:S.events.slice(-4),cur:S.cur,last:S.last,frames:S.frames,thr:cfg.thr,
-  laps:S.laps.slice(-12),lapStart:S.lapStart,best,rec:{on:REC.on,driver:REC.driver},now:Date.now(),tiles:TILES[cfg.mode].map(t=>({k:t.k,l:t.l,u:t.u,dp:t.dp})),range:RANGE,auto:!!(cfg.gate&&cfg.autoLap)};
+  laps:S.laps.slice(-12),lapStart:S.lapStart,best,rec:{on:REC.on,driver:REC.driver},latched:[...LATCH.values()].filter(L=>!L.active).map(L=>({t:L.t,first:L.first,n:L.n})),now:Date.now(),tiles:TILES[cfg.mode].map(t=>({k:t.k,l:t.l,u:t.u,dp:t.dp})),range:RANGE,auto:!!(cfg.gate&&cfg.autoLap)};
  if(full){
   const t0=Date.now()-WIN_MS,h={};
   TILES[cfg.mode].forEach(t=>{const a=(S.hist[t.k]||[]).filter(p=>p[0]>=t0),step=Math.max(1,Math.ceil(a.length/240));h[t.k]=a.filter((_,i)=>i%step===0||i===a.length-1)});
@@ -586,6 +613,9 @@ const csvq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='lap')markLap();
+ else if(a==='ack'){if(ackArm>Date.now()){LATCH.forEach((L,k)=>{if(!L.active)LATCH.delete(k)});ackArm=0;toast('지난 위험 경고를 확인했어요')}else{ackArm=Date.now()+4000;setTimeout(soft,4100)}update()}
+ else if(a==='linkReset'){Object.assign(LINK,{ok:0,fail:0,lastSeq:null,got:0,lost:0,maxGap:0});update()}
+ else if(a==='failOnly'){LOGF.fail=!LOGF.fail;rawN=-1;update()}
  else if(a==='gateHere')setGateAt(S.trk.length-1);
  else if(a==='gateClear'){cfg.gate=null;saveCfg();render()}
  else if(a==='autoLap'){cfg.autoLap=!cfg.autoLap;saveCfg();render()}
