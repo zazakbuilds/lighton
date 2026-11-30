@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>LightOn · 주행 기록</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--ink:#191f28;--mute:#6b7684;--line:#e5e8eb;--soft:#f2f4f6;--blue:#3182f6;--bluebg:#e8f3ff;--red:#f04452;--warn:#fe9800}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 20px 60px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:16px}.top h1{margin:0 auto 0 0;font-size:24px;font-weight:800;letter-spacing:-.03em}.top h1 span{color:var(--blue)}
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tabs a{padding:10px 14px;font-weight:700;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}.tabs a.on{color:var(--blue);border-color:var(--blue)}
+.card{border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-bottom:12px}.card h3{margin:0 0 10px;font-size:16px;font-weight:800}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}td.n,th.n{text-align:right}
+tbody tr{cursor:pointer}tbody tr:hover{background:#f9fafb}tbody tr.on{background:var(--bluebg)}
+.q{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:var(--soft);color:var(--mute)}.q.x{background:#fff6e5;color:#c27400}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--soft);border-radius:16px;padding:14px 16px}.stat .l{font-size:13px;color:var(--mute);font-weight:700}.stat .v{font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:2px}.stat .v small{font-size:.45em;color:var(--mute);margin-left:3px}
+.hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}.hd h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}
+canvas{display:block;width:100%}
+#charts{position:relative}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;z-index:9;white-space:nowrap}
+.tip b{color:#9ec5ff}
+a.btn,button{font:inherit;font-weight:700;border:0;background:var(--soft);color:var(--ink);border-radius:12px;padding:8px 14px;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.scroll{overflow-x:auto}
+@media(max-width:980px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.wrap{padding:12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat .v{font-size:22px}}
+</style></head><body>
+<div class="wrap">
+ <div class="top"><h1>LightOn <span>Pit</span></h1></div>
+ <nav class="tabs"><a href="./#live">실시간</a><a href="./#log">기록</a><a href="logs.html" class="on">주행 기록</a><a href="./#setup">설정</a></nav>
+
+ <section class="card"><h3>세션별 에너지</h3><canvas id="ov" style="height:170px"></canvas>
+  <p class="note">막대 = 세션에서 쓴 에너지(kWh). 2026년 8월 시험 주행(로거 + 에너지미터 정렬)과 FSK 내구(에너지미터만)예요.</p></section>
+
+ <section class="card"><h3>세션</h3><div class="scroll"><table><thead><tr><th>날짜</th><th>시작</th><th>구분</th><th class="n">길이</th><th class="n">주행</th><th class="n">에너지</th><th class="n">kWh/주행분</th><th class="n">최대 전력</th><th class="n">최대 전류</th><th>정렬</th></tr></thead><tbody id="list"></tbody></table></div>
+  <p class="note">정렬: <b>정밀</b> 시계 오차를 데이터로 맞춤 · <b>보통</b> 시계 오차 6.7% 고정, 시차만 맞춤 · <b>불확실</b> 잔차 2초 초과 · <b>미터만</b> 로거 없음(대회 날). 로거 시계가 에너지미터보다 약 6.7% 느려 모두 미터 시각으로 다시 맞췄어요.</p></section>
+
+ <section id="detail" hidden>
+  <div class="hd"><h2 id="dTitle"></h2><span class="q" id="dQ"></span><span class="note" id="dSub" style="margin:0"></span><a class="btn" id="dCsv" download style="margin-left:auto">CSV 받기</a></div>
+  <div class="stats" id="dStats"></div>
+  <section class="card" id="lapCard" hidden><h3>랩 추정 (전력 패턴의 자기상관)</h3><canvas id="lapC" style="height:150px"></canvas><p class="note" id="lapNote"></p></section>
+  <section class="card"><h3>시계열</h3><div id="charts"></div>
+   <p class="note">끌어서 확대, 두 번 눌러 전체 보기. 이름 옆 '추정'은 원값의 의미를 아직 확인하지 않은 채널이에요(모터 컨트롤러 레지스터 · BMS 원값).</p></section>
+ </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hms=s=>`${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor(s%3600/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const C={ink:'#191f28',line:'#4e5968',grid:'#e5e8eb',text:'#8b95a1',blue:'#3182f6',fill:'rgba(49,130,246,.10)'};
+// 채널: 이름, 단위, 소수, 확실한지
+const CH=[
+ {k:'P',l:'전력',u:'kW',dp:1},{k:'I',l:'전류',u:'A',dp:0},{k:'V',l:'팩 전압',u:'V',dp:0},{k:'E',l:'누적 에너지',u:'kWh',dp:2},
+ {k:'ay',l:'횡가속도',u:'g',dp:2},{k:'ax',l:'종가속도',u:'g',dp:2},{k:['s1','s2'],l:'서스펜션 변위 1 · 2',u:'',dp:1},
+ {k:'rpm',l:'모터 회전수',u:'rpm',dp:0,est:1},{k:'tm',l:'모터 온도',u:'°C',dp:0,est:1},{k:'tb',l:'배터리 온도',u:'°C',dp:0,est:1}
+];
+let IDX=[],cur=null,D=null,view=null;
+function ctx(cv,h){cv.style.height=h+'px';const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,W=Math.round(r.width*dpr),H=Math.round(h*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+ const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,r.width,h);x.font='11px Pretendard,system-ui,sans-serif';return [x,r.width]}
+
+/* 세션 목록 · 개요 */
+function overview(){
+ const [x,w]=ctx($('#ov'),170),L=40,B=34,h=170-B-10,n=IDX.length,bw=(w-L-10)/n,mx=Math.max(...IDX.map(s=>s.kwh))*1.1;
+ x.strokeStyle=C.grid;x.fillStyle=C.text;x.textAlign='right';x.textBaseline='middle';
+ for(let q=0;q<=4;q++){const y=10+h-q/4*h;x.beginPath();x.moveTo(L,y+.5);x.lineTo(w-10,y+.5);x.stroke();x.fillText((mx*q/4).toFixed(1),L-6,y)}
+ IDX.forEach((s,i)=>{const bh=s.kwh/mx*h,X=L+i*bw+bw*.18,ww=bw*.64;x.fillStyle=s===cur?C.blue:s.kind.startsWith('FSK')?'#4e5968':'#b0b8c1';x.fillRect(X,10+h-bh,ww,bh);
+  if(i===0||IDX[i-1].date!==s.date){x.fillStyle=C.text;x.textAlign='left';x.textBaseline='top';x.fillText(s.date.slice(5).replace('-','/'),L+i*bw,10+h+6);x.strokeStyle=C.grid;x.beginPath();x.moveTo(L+i*bw+.5,10);x.lineTo(L+i*bw+.5,10+h+20);x.stroke()}});
+ $('#ov').onclick=e=>{const r=e.currentTarget.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-L)/bw);if(IDX[i])open(IDX[i])};
+}
+function list(){
+ $('#list').innerHTML=IDX.map((s,i)=>`<tr data-i="${i}" class="${s===cur?'on':''}"><td>${esc(s.date)}</td><td>${esc(s.start)}</td><td>${esc(s.kind)}</td><td class="n">${s.min.toFixed(1)}분</td><td class="n">${s.drive_min.toFixed(1)}분</td><td class="n"><b>${s.kwh.toFixed(2)}</b> kWh</td><td class="n">${s.drive_min>1?(s.kwh/s.drive_min).toFixed(3):'—'}</td><td class="n">${s.pmax.toFixed(1)} kW</td><td class="n">${Math.round(s.imax)} A</td><td><span class="q ${s.quality==='불확실'?'x':''}">${esc(s.quality)}</span></td></tr>`).join('');
+}
+$('#list').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr)open(IDX[+tr.dataset.i])});
+
+/* 세션 하나 */
+async function open(s){
+ cur=s;list();overview();history.replaceState(null,'','#'+s.id);
+ const txt=await fetch(`data/${s.id}.csv`).then(r=>r.text());const rows=txt.trim().split('\n'),head=rows[0].split(',');
+ const cols={};head.forEach(h=>cols[h]=new Float64Array(rows.length-1));
+ for(let i=1;i<rows.length;i++){const v=rows[i].split(',');head.forEach((h,j)=>cols[h][i-1]=v[j]===''||v[j]==null?NaN:+v[j])}
+ D={s,cols,n:rows.length-1};view=[cols.t[0],cols.t[D.n-1]];
+ $('#detail').hidden=false;$('#dTitle').textContent=`${s.date} ${s.start} · ${s.kind}`;$('#dQ').textContent='정렬 '+s.quality;$('#dQ').className='q '+(s.quality==='불확실'?'x':'');
+ $('#dSub').textContent=s.clock?`로거 시계 ${s.clock}% 느림 보정${s.rms!=null?` · 정렬 잔차 ${s.rms}초`:''}`:'';$('#dCsv').href=`data/${s.id}.csv`;$('#dCsv').setAttribute('download',`lighton_${s.id}.csv`);
+ const P=cols.P,I=cols.I;let pa=0,na=0;for(let i=0;i<D.n;i++)if(Math.abs(I[i])>5){pa+=P[i];na++}
+ const st=[['에너지',s.kwh.toFixed(2),'kWh'],['주행 시간',s.drive_min.toFixed(1),'분'],['주행 중 평균 전력',na?(pa/na).toFixed(1):'—','kW'],['최대 전력',s.pmax.toFixed(1),'kW'],['최대 전류',Math.round(s.imax),'A'],['주행분당 에너지',s.drive_min>1?(s.kwh/s.drive_min).toFixed(3):'—','kWh']];
+ $('#dStats').innerHTML=st.map(([l,v,u])=>`<div class="stat"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
+ laps();charts();$('#detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* 랩 추정: 전력의 자기상관으로 반복 주기 찾기 → 주기마다 에너지 */
+function laps(){
+ const c=D.cols,n=D.n,I=c.I;let a=0,b=n-1;while(a<n&&Math.abs(I[a])<=5)a++;while(b>0&&Math.abs(I[b])<=5)b--;
+ const p=[];for(let i=a;i<=b;i++)p.push(isFinite(c.P[i])?c.P[i]:0);
+ // 쉬는 구간이 섞인 시험 주행은 주기가 흐려져서, 연속 주행인 대회 내구에만
+ if(!D.s.kind.startsWith('FSK')||p.length<240){$('#lapCard').hidden=true;return}
+ const m=p.reduce((x,y)=>x+y,0)/p.length,q=p.map(v=>v-m),z=q.reduce((x,y)=>x+y*y,0);let best=0,bl=0;
+ for(let L=80;L<=300&&L<q.length/2;L++){let s=0;for(let i=0;i+L<q.length;i++)s+=q[i]*q[i+L];s/=z;if(s>best){best=s;bl=L}}
+ if(best<0.2||!bl){$('#lapCard').hidden=true;return}
+ const per=bl/2,E=c.E,e=[];for(let i=a;i+bl<=b;i+=bl)e.push(E[i+bl]-E[i]);
+ $('#lapCard').hidden=false;
+ const [x,w]=ctx($('#lapC'),150),Lm=40,h=110,bw=(w-Lm-10)/e.length,mx=Math.max(...e)*1.15;
+ x.strokeStyle=C.grid;x.fillStyle=C.text;x.textAlign='right';x.textBaseline='middle';for(let k=0;k<=2;k++){const y=10+h-k/2*h;x.beginPath();x.moveTo(Lm,y+.5);x.lineTo(w-10,y+.5);x.stroke();x.fillText((mx*k/2).toFixed(2),Lm-6,y)}
+ e.forEach((v,i)=>{const bh=v/mx*h;x.fillStyle='#4e5968';x.fillRect(Lm+i*bw+bw*.15,10+h-bh,bw*.7,bh);x.fillStyle=C.text;x.textAlign='center';x.textBaseline='top';x.fillText(i+1,Lm+i*bw+bw/2,10+h+5)});
+ const avg=e.reduce((x,y)=>x+y,0)/e.length;
+ $('#lapNote').textContent=`반복 주기 약 ${per.toFixed(1)}초(상관 ${best.toFixed(2)}) → ${e.length}랩 추정 · 랩당 평균 ${avg.toFixed(3)} kWh · 첫 랩 ${e[0].toFixed(3)} → 마지막 랩 ${e[e.length-1].toFixed(3)} kWh. 출발선 기준이 아닌 주기 기준이라 랩 경계는 근사예요.`;
+}
+
+/* 시계열: 같은 시간축, 끌어서 확대 */
+const LH=96,GAP=14,LM=118,RM=12;let lanes=[];
+function charts(){
+ const c=D.cols,list=CH.filter(ch=>[].concat(ch.k).some(k=>c[k]&&c[k].some(Number.isFinite)));
+ lanes=list;const H=list.length*(LH+GAP)+24;let cv=$('#charts canvas');if(!cv){cv=document.createElement('canvas');$('#charts').appendChild(cv);hook(cv)}
+ const [x,w]=ctx(cv,H),pw=w-LM-RM,[t0,t1]=view,X=t=>LM+(t-t0)/(t1-t0)*pw;
+ let i0=0,i1=D.n;while(i0<D.n&&c.t[i0]<t0)i0++;while(i1>0&&c.t[i1-1]>t1)i1--;
+ list.forEach((ch,li)=>{
+  const top=li*(LH+GAP)+4,ks=[].concat(ch.k);let lo=Infinity,hi=-Infinity;
+  ks.forEach(k=>{for(let i=i0;i<i1;i++){const v=c[k][i];if(v<lo)lo=v;if(v>hi)hi=v}});if(!isFinite(lo)){lo=0;hi=1}if(hi-lo<1e-6){lo-=1;hi+=1}
+  const pad=(hi-lo)*.08;lo-=pad;hi+=pad;const Y=v=>top+(1-(v-lo)/(hi-lo))*LH;
+  x.strokeStyle=C.grid;x.lineWidth=1;x.strokeRect(LM+.5,top+.5,pw,LH);
+  if(lo<0&&hi>0){x.setLineDash([3,3]);x.beginPath();x.moveTo(LM,Y(0)+.5);x.lineTo(LM+pw,Y(0)+.5);x.stroke();x.setLineDash([])}
+  x.fillStyle=C.ink;x.textAlign='right';x.textBaseline='top';x.font='700 12px Pretendard,system-ui,sans-serif';x.fillText(ch.l,LM-10,top+2);
+  x.font='11px Pretendard,system-ui,sans-serif';x.fillStyle=C.text;x.fillText(`${ch.u}${ch.est?' · 추정':''}`,LM-10,top+18);
+  x.textBaseline='bottom';x.fillText(`${(+hi).toFixed(ch.dp)} / ${(+lo).toFixed(ch.dp)}`,LM-10,top+LH-2);
+  ks.forEach((k,ki)=>{x.save();x.beginPath();x.rect(LM,top,pw,LH);x.clip();x.strokeStyle=ki?C.blue:C.line;x.lineWidth=1.3;x.beginPath();
+   // 픽셀 칸마다 최소/최대
+   let cx=null,mn=0,mxv=0,pen=false,pt=null;const flush=()=>{if(cx==null)return;if(!pen){x.moveTo(cx,Y(mn));pen=true}else x.lineTo(cx,Y(mn));if(mxv!==mn)x.lineTo(cx,Y(mxv))};
+   for(let i=Math.max(0,i0-1);i<Math.min(D.n,i1+1);i++){const v=c[k][i];if(!Number.isFinite(v)){flush();cx=null;pen=false;continue}
+    if(pt!=null&&c.t[i]-pt>3){flush();cx=null;pen=false}pt=c.t[i];const px=Math.floor(X(c.t[i]));if(px!==cx){flush();cx=px;mn=mxv=v}else{if(v<mn)mn=v;if(v>mxv)mxv=v}}
+   flush();x.stroke();x.restore()});
+ });
+ // 시간축
+ x.fillStyle=C.text;x.textBaseline='top';const yb=list.length*(LH+GAP)+4;const step=[30,60,120,300,600,900,1800].find(s=>(t1-t0)/s<=8)||3600;
+ for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step){const xx=X(t);x.textAlign='center';x.fillText(hms(t).slice(0,step<60?8:5),xx,yb);x.strokeStyle=C.grid;x.beginPath();x.moveTo(xx+.5,yb-4);x.lineTo(xx+.5,yb);x.stroke()}
+ if(sel){x.fillStyle=C.fill;x.fillRect(Math.min(sel[0],sel[1]),0,Math.abs(sel[1]-sel[0]),yb)}
+ if(hov!=null){x.strokeStyle=C.blue;x.lineWidth=1;x.beginPath();x.moveTo(hov+.5,0);x.lineTo(hov+.5,yb);x.stroke()}
+}
+let sel=null,hov=null,down=null;
+function tAt(cv,clientX){const r=cv.getBoundingClientRect(),pw=r.width-LM-RM;return view[0]+(clientX-r.left-LM)/pw*(view[1]-view[0])}
+function hook(cv){
+ cv.addEventListener('mousedown',e=>{const r=cv.getBoundingClientRect();down=e.clientX-r.left;sel=null});
+ addEventListener('mouseup',e=>{if(down==null)return;const r=cv.getBoundingClientRect(),up=e.clientX-r.left;
+  if(Math.abs(up-down)>6){const a=tAt(cv,r.left+Math.min(up,down)),b=tAt(cv,r.left+Math.max(up,down));if(b-a>5)view=[Math.max(a,D.cols.t[0]),Math.min(b,D.cols.t[D.n-1])]}
+  down=null;sel=null;charts()});
+ cv.addEventListener('dblclick',()=>{view=[D.cols.t[0],D.cols.t[D.n-1]];charts()});
+ cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left;if(down!=null)sel=[down,px];
+  if(px<LM){hov=null;$('#tip').hidden=true;charts();return}hov=px;const t=tAt(cv,e.clientX),c=D.cols;
+  let lo=0,hi=D.n-1;while(lo<hi){const m=(lo+hi)>>1;if(c.t[m]<t)lo=m+1;else hi=m}
+  const tip=$('#tip');tip.hidden=false;tip.innerHTML=`<b>${hms(c.t[lo])}</b><br>`+lanes.map(ch=>[].concat(ch.k).map(k=>Number.isFinite(c[k][lo])?`${ch.l}${[].concat(ch.k).length>1?' '+k.slice(-1):''} ${c[k][lo].toFixed(ch.dp)}${ch.u}`:null).filter(Boolean).join(' · ')).filter(Boolean).join('<br>');
+  tip.style.left=Math.min(innerWidth-tip.offsetWidth-10,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';charts()});
+ cv.addEventListener('mouseleave',()=>{hov=null;$('#tip').hidden=true;charts()});
+}
+addEventListener('resize',()=>{overview();if(D)charts()});
+fetch('data/index.json').then(r=>r.json()).then(d=>{IDX=d;list();overview();const h=location.hash.slice(1),s=IDX.find(x=>x.id===h)||IDX.find(x=>x.id==='2026-08-15_155224');if(s)open(s)});
+}
+</script>
+</body></html>
