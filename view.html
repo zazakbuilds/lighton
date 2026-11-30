@@ -26,6 +26,8 @@ body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 Pretendard,-apple-s
 .tile .v small{font-size:.4em;color:var(--mute);margin-left:3px;letter-spacing:0}
 .tile.warn{background:var(--warnbg);border-color:var(--warn)}.tile.warn .v{color:#c27400}
 .tile.crit{background:var(--redbg);border-color:var(--red)}.tile.crit .v{color:var(--red)}
+.as{border-radius:16px;padding:14px 16px;margin-bottom:10px;background:var(--soft)}.as .l{font-size:12px;font-weight:700;color:var(--mute)}.as .v{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.as.s1{background:#fff6cc}.as.s1 .v{color:#a57a00}.as.s2{background:#e8f3ff}.as.s2 .v{color:var(--blue)}.as.s3{background:var(--red)}.as.s3 .v,.as.s3 .l{color:#fff}.as.s4{background:#e5f8ef}.as.s4 .v{color:var(--ok)}
 .lap{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .lap div{background:var(--soft);border-radius:16px;padding:10px 12px}.lap .l{font-size:12px;color:var(--mute);font-weight:700}.lap .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 </style></head><body>
@@ -41,17 +43,22 @@ const fmt=(v,dp)=>v==null||!Number.isFinite(+v)?'—':(+v).toFixed(dp);
 const fmtLap=s=>s==null?'—':`${Math.floor(s/60)}:${(s%60).toFixed(2).padStart(5,'0')}`;
 let peer=null,conn=null,snap=null,recvAt=0,off=0,last='';try{last=localStorage.getItem('lo.view.code')||''}catch(e){}
 $('#code').value=last;
+const AS_NAMES=['꺼짐','준비','자율 주행 중','비상 정지','종료'];
 function level(thr,key,v){const t=thr&&thr[key];if(!t||v==null||!Number.isFinite(+v))return '';const [w,c,d]=t;if(d==='low')return v<=c?'crit':v<=w?'warn':'';return v>=c?'crit':v>=w?'warn':''}
 function render(){
  if(!snap){$('#body').innerHTML='<div class="banner warn">데이터 기다리는 중</div>';return}
  const c=snap.cur||{},thr=snap.thr,now=Date.now()+off,st=snap.last?(now-snap.last)/1000:Infinity;
  const al=[];const sl=level(thr,'stale',st);if(!snap.last)al.push({lv:'warn',t:'아직 받은 데이터가 없어요'});else if(sl)al.push({lv:sl,t:`데이터 끊김 ${st.toFixed(1)}초`});
  [['soc',`SoC ${fmt(c.soc,0)}%`],['vmin',`셀 최저 ${fmt(c.vmin,3)} V`],['delta',`셀 편차 ${fmt(c.delta,0)} mV`],['tmax',`배터리 ${fmt(c.tmax,0)}°C`]].forEach(([k,t])=>{const lv=level(thr,k,c[k]);if(lv)al.push({lv,t})});
+ if(snap.mode==='auto'){if(c.as===3)al.push({lv:'crit',t:'AS 비상 정지'});if(c.ebs===0)al.push({lv:'crit',t:'EBS 이상'});if(c.res===0)al.push({lv:'crit',t:'RES 끊김'});
+  if(c.as===2)[['cte',`추종 오차 ${fmt(c.cte,2)} m`],['loc',`위치추정 ${fmt(c.loc,2)} m`],['ctemp',`계산기 ${fmt(c.ctemp,0)}°C`]].forEach(([k,t])=>{const lv=level(thr,k,c[k]);if(lv)al.push({lv,t})})}
  al.sort((x,y)=>(y.lv==='crit')-(x.lv==='crit'));
  const T=(l,k,dp,u)=>`<div class="tile ${level(thr,k,c[k])}"><div class="l">${l}</div><div class="v">${fmt(c[k],dp)}<small>${u}</small></div></div>`;
  const last=(snap.laps||[]).slice(-1)[0],run=snap.lapStart!=null?(now-snap.lapStart)/1000:null;
  $('#body').innerHTML=`${al.length?`<div class="banner ${al[0].lv}">${esc(al.map(a=>a.t).join(' · '))}</div>`:`<div class="banner ok">● 정상 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`}
- <div class="grid">${T('SoC','soc',0,'%')}${T('셀 최저','vmin',3,'V')}${T('셀 편차','delta',0,'mV')}${T('배터리 온도','tmax',0,'°C')}${T('인버터','vinv',1,'V')}${T('속도','spd',0,'km/h')}</div>
+ ${snap.mode==='auto'?`<div class="as s${c.as??''}"><div class="l">AS 상태${c.mission?' · '+esc(c.mission):''}${c.as!==2&&snap.go!=null?` · ${snap.go?'<b style="color:var(--ok)">출발 가능</b>':'출발 보류'}`:''}</div><div class="v">${c.as==null?'정보 없음':esc(AS_NAMES[c.as]||c.as)}</div></div>
+ <div class="grid">${T('추종 오차','cte',2,'m')}${T('인식 콘','cones',0,'개')}${T('SoC','soc',0,'%')}${T('계산기 온도','ctemp',0,'°C')}</div>`
+ :`<div class="grid">${T('SoC','soc',0,'%')}${T('셀 최저','vmin',3,'V')}${T('셀 편차','delta',0,'mV')}${T('배터리 온도','tmax',0,'°C')}${T('인버터','vinv',1,'V')}${T('속도','spd',0,'km/h')}</div>`}
  <div class="lap"><div><div class="l">현재 랩</div><div class="v">${fmtLap(run)}</div></div><div><div class="l">직전</div><div class="v">${fmtLap(last?.s)}</div></div><div><div class="l">베스트</div><div class="v" style="color:var(--blue)">${fmtLap(snap.best)}</div></div></div>`;
 }
 setInterval(()=>{if(conn){if(Date.now()-recvAt>4000){$('#dot').className='dot off';$('#st').textContent='노트북 응답 없음'}render()}},500);

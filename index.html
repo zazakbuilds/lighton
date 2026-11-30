@@ -50,15 +50,29 @@ textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px}
 .thr{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 17px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.show{opacity:1}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}.seg button{min-height:32px;padding:5px 14px;border-radius:999px;font-size:13px;background:transparent;color:var(--mute)}.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.as{border-radius:20px;padding:18px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:12px;background:var(--soft)}
+.as .st{font-size:clamp(34px,4.6vw,56px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.as .meta{display:flex;gap:22px;flex-wrap:wrap;margin-left:auto}.as .meta div{font-size:13px;color:var(--mute);font-weight:700}.as .meta b{display:block;font-size:22px;color:var(--ink)}
+.as.s0{background:var(--soft)}.as.s1{background:#fff6cc}.as.s1 .st{color:#a57a00}.as.s2{background:var(--bluebg)}.as.s2 .st{color:var(--blue)}.as.s3{background:var(--red);color:#fff}.as.s3 .meta div,.as.s3 .meta b{color:#fff}.as.s4{background:#e5f8ef}.as.s4 .st{color:var(--ok)}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.chk div{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:12px 14px;font-weight:700}
+.chk i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;color:#fff;background:#b0b8c1;flex:none}
+.chk .y i{background:var(--ok)}.chk .n i{background:var(--red)}.chk .n{background:var(--redbg)}
+.chk small{display:block;font-weight:600;color:var(--mute);font-size:12px}
+.go{border-radius:16px;padding:16px 20px;font-size:22px;font-weight:800;margin-bottom:12px;text-align:center}.go.y{background:var(--ok);color:#fff}.go.n{background:var(--soft);color:var(--mute)}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row2{grid-template-columns:1fr}}
 @media(max-width:520px){.wrap{padding:12px}.tile{padding:14px}.tile.big{grid-column:span 2}}
 </style></head><body>
 <div class="wrap">
  <div class="top">
   <h1>LightOn <span>Pit</span></h1>
+  <div class="seg" id="modeSeg"><button data-mode="ev">유인</button><button data-mode="auto">자율</button></div>
+  <button class="pill" id="wsBtn"><span class="dot" id="wsDot"></span><span id="wsTxt">차 컴퓨터</span></button>
   <button class="pill" id="serBtn"><span class="dot" id="serDot"></span><span id="serTxt">수신기 연결</span></button>
   <button class="pill" id="shareBtn"><span class="dot" id="shDot"></span><span id="shTxt">폰 공유</span></button>
   <button class="pill" id="demoBtn"><span class="dot" id="demoDot"></span><span>데모</span></button>
+  <button class="pill" id="fgBtn" title="센서·경로 디버깅은 Foxglove에서">Foxglove ↗</button>
  </div>
  <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="#setup" data-v="setup">설정</a></nav>
  <div id="main"></div>
@@ -85,20 +99,43 @@ const CH=[
  {key:'lat',name:'횡가속도',unit:'g',dp:2,alias:['lat','ay','lat_g']},
  {key:'brk',name:'브레이크',unit:'bar',dp:1,alias:['brk','brake','bp']}
 ];
-const DEF={baud:115200,format:'auto',csvCols:'soc,vmin,vmax,tmax,vinv,spd,lat,brk',
- thr:{soc:[20,10,'low'],vmin:[3.3,3.0,'low'],delta:[100,200,'high'],tmax:[50,55,'high'],stale:[2,5,'high']}};
+// 자율주행 채널: 차 컴퓨터(ROS2 노드)가 보내는 값. 상태값은 글자나 숫자 둘 다 받음.
+const AS_NAMES=['꺼짐','준비','자율 주행 중','비상 정지','종료'];
+const AS_MAP={off:0,as_off:0,ready:1,as_ready:1,driving:2,as_driving:2,drive:2,emergency:3,as_emergency:3,ebs:3,finished:4,as_finished:4,finish:4};
+const AX=[
+ {key:'as',name:'AS 상태',alias:['as','as_state','asstate','state']},
+ {key:'mission',name:'미션',alias:['mission','ami','mission_id'],str:1},
+ {key:'ebs',name:'EBS',alias:['ebs','ebs_ok','ebs_armed']},
+ {key:'res',name:'RES',alias:['res','res_ok','res_link']},
+ {key:'gnss',name:'GNSS 고정',alias:['gnss','fix','gps_fix','fix_type']},
+ {key:'loc',name:'위치추정 오차',unit:'m',dp:2,alias:['loc','loc_err','loc_std','cov']},
+ {key:'cte',name:'경로 추종 오차',unit:'m',dp:2,alias:['cte','xte','track_err']},
+ {key:'cones',name:'인식 콘',unit:'개',dp:0,alias:['cones','cone','n_cones']},
+ {key:'cpu',name:'계산기 부하',unit:'%',dp:0,alias:['cpu','load','gpu']},
+ {key:'ctemp',name:'계산기 온도',unit:'°C',dp:0,alias:['ctemp','cpu_t','soc_t','jetson_t']},
+ {key:'ping',name:'통신 지연',unit:'ms',dp:0,alias:['ping','latency','rtt']},
+ {key:'lidar',name:'LiDAR',alias:['lidar','lidar_ok']},
+ {key:'cam',name:'카메라',alias:['cam','camera','cam_ok']}
+];
+const axMap={};AX.forEach(c=>c.alias.forEach(a=>axMap[a]=c));
+const okv=v=>{const t=String(v).toLowerCase();return ['1','true','ok','on','armed','yes','y'].includes(t)?1:['0','false','ng','off','fail','no','n','err','error'].includes(t)?0:parseFloat(v)};
+const DEF={baud:115200,mode:'ev',wsUrl:'ws://192.168.0.10:9091',fgUrl:'ws://192.168.0.10:8765',format:'auto',csvCols:'soc,vmin,vmax,tmax,vinv,spd,lat,brk',
+ thr:{soc:[20,10,'low'],vmin:[3.3,3.0,'low'],delta:[100,200,'high'],tmax:[50,55,'high'],stale:[2,5,'high'],
+  loc:[0.2,0.5,'high'],cte:[0.3,0.6,'high'],cpu:[85,95,'high'],ctemp:[80,90,'high'],ping:[150,400,'high']},
+ autoLap:true,gate:null,gateW:20,minLap:20};
 let cfg=DEF;try{cfg={...DEF,...JSON.parse(localStorage.getItem('lo.cfg')||'{}')};cfg.thr={...DEF.thr,...(cfg.thr||{})}}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('lo.cfg',JSON.stringify(cfg))}catch(e){}};
 const aliasMap={};CH.forEach(c=>c.alias.forEach(a=>aliasMap[a.toLowerCase()]=c.key));
 
 /* ---------- 상태 ---------- */
-const S={cur:{},last:0,hist:{},rec:[],raw:[],laps:[],lapStart:null,frames:0};
-CH.forEach(c=>S.hist[c.key]=[]);S.hist.delta=[];
+const S={cur:{},last:0,hist:{},rec:[],raw:[],laps:[],lapStart:null,frames:0,trk:[],lapSrc:'',events:[]};
+CH.forEach(c=>S.hist[c.key]=[]);S.hist.delta=[];['loc','cte','cones','cpu','ctemp','ping'].forEach(k=>S.hist[k]=[]);
 let view='live';
 
 /* ---------- 파싱 ---------- */
 function parseLine(line){
  line=line.trim();if(!line)return null;
+ if(line[0]==='$')return parseNMEA(line);
  const f=cfg.format;let o=null;
  try{
   if((f==='auto'||f==='json')&&line[0]==='{')o=JSON.parse(line);
@@ -107,14 +144,31 @@ function parseLine(line){
  }catch(e){return null}
  if(!o)return null;
  const out={};
- for(const [k,v] of Object.entries(o)){const key=aliasMap[String(k).toLowerCase()];const n=parseFloat(v);if(key&&Number.isFinite(n))out[key]=n;else if(String(k).toLowerCase()==='lap'&&v)out.lapEvent=1}
+ for(const [k,v] of Object.entries(o)){const lk=String(k).toLowerCase(),n=parseFloat(v);
+  if(GPSK.glat.includes(lk)&&Number.isFinite(n)){out.glat=n;continue}
+  if(GPSK.glon.includes(lk)&&Number.isFinite(n)){out.glon=n;continue}
+  if(lk==='lat'&&Math.abs(n)>10){out.glat=n;continue}
+  const ax=axMap[lk];
+  if(ax){if(ax.str)out[ax.key]=String(v);else if(ax.key==='as'){const m=AS_MAP[String(v).toLowerCase()];const x=m!=null?m:parseFloat(v);if(Number.isFinite(x))out.as=x}else{const x=okv(v);if(Number.isFinite(x))out[ax.key]=x}continue} // 'lat'이 10보다 크면 횡가속도가 아니라 위도로 봄
+  const key=aliasMap[lk];if(key&&Number.isFinite(n))out[key]=n;else if(lk==='lap'&&v)out.lapEvent=1}
  return Object.keys(out).length?out:null;
+}
+const GPSK={glat:['glat','gps_lat','latitude','gpslat','la'],glon:['glon','gps_lon','lon','lng','long','longitude','gpslon','lo_g']};
+// NMEA: $GPRMC / $GNRMC / $GPGGA / $GNGGA
+function parseNMEA(line){
+ const b=line.split('*')[0].split(','),ty=b[0].slice(3);
+ const dm=(v,h)=>{if(!v)return null;const x=parseFloat(v),d=Math.floor(x/100),r=d+(x-d*100)/60;return h==='S'||h==='W'?-r:r};
+ if(ty==='RMC'&&b[2]==='A'){const o={glat:dm(b[3],b[4]),glon:dm(b[5],b[6])};const k=parseFloat(b[7]);if(Number.isFinite(k))o.spd=k*1.852;return o.glat!=null?o:null}
+ if(ty==='GGA'&&+b[6]>0){const o={glat:dm(b[2],b[3]),glon:dm(b[4],b[5])};return o.glat!=null?o:null}
+ return null;
 }
 function ingest(d,raw){
  const now=Date.now();
+ if(d&&d.as!=null&&d.as!==S.cur.as&&S.cur.as!=null){S.events.push({t:now,as:d.as});if(S.events.length>50)S.events.shift();if(d.as===3)beep()}
  if(raw!=null){S.raw.push(raw);if(S.raw.length>200)S.raw.shift()}
  if(!d)return;
- if(d.lapEvent)markLap(now);delete d.lapEvent;
+ if(d.lapEvent)markLap(now,'신호');delete d.lapEvent;
+ if(d.glat!=null&&d.glon!=null)gpsFix(d.glat,d.glon,now);
  Object.assign(S.cur,d);S.last=now;S.frames++;
  for(const [k,v] of Object.entries(d)){const h=S.hist[k];if(h){h.push([now,v]);if(h.length>600)h.shift()}}
  if(S.cur.vmax!=null&&S.cur.vmin!=null){const dl=(S.cur.vmax-S.cur.vmin)*1000;S.cur.delta=dl;S.hist.delta.push([now,dl]);if(S.hist.delta.length>600)S.hist.delta.shift()}
@@ -131,6 +185,13 @@ function alerts(){
  const sl=level('stale',st);if(sl)a.push({lv:sl,t:`데이터 끊김 ${st.toFixed(1)}초`});
  const map=[['soc',`SoC ${fmt(c.soc,0)}%`],['vmin',`셀 최저 ${fmt(c.vmin,3)} V`],['delta',`셀 편차 ${fmt(c.delta,0)} mV`],['tmax',`배터리 ${fmt(c.tmax,0)}°C`]];
  map.forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({lv,t})});
+ if(cfg.mode==='auto'){
+  if(c.as===3)a.push({lv:'crit',t:'AS 비상 정지'});
+  if(c.ebs===0)a.push({lv:'crit',t:'EBS 이상'});
+  if(c.res===0)a.push({lv:'crit',t:'RES 연결 끊김'});
+  if(c.as===2){if(c.lidar===0)a.push({lv:'crit',t:'LiDAR 끊김'});if(c.cam===0)a.push({lv:'crit',t:'카메라 끊김'});
+   [['cte',`추종 오차 ${fmt(c.cte,2)} m`],['loc',`위치추정 오차 ${fmt(c.loc,2)} m`],['cpu',`계산기 부하 ${fmt(c.cpu,0)}%`],['ctemp',`계산기 ${fmt(c.ctemp,0)}°C`],['ping',`지연 ${fmt(c.ping,0)} ms`]].forEach(([k,t])=>{const lv=level(k,c[k]);if(lv)a.push({lv,t})})}
+ }
  return a.sort((x,y)=>(y.lv==='crit')-(x.lv==='crit'));
 }
 const fmt=(v,dp)=>v==null||!Number.isFinite(v)?'—':(+v).toFixed(dp);
@@ -144,9 +205,81 @@ function spark(key,win=300){
 }
 
 /* ---------- 랩 ---------- */
-function markLap(t=Date.now()){
- if(S.lapStart!=null){S.laps.push({n:S.laps.length+1,s:(t-S.lapStart)/1000,soc:S.cur.soc,vmin:S.cur.vmin,tmax:S.cur.tmax})}
- S.lapStart=t;broadcast();if(view==='live')render();
+function markLap(t=Date.now(),src='수동'){
+ if(S.lapStart!=null){S.laps.push({n:S.laps.length+1,s:(t-S.lapStart)/1000,soc:S.cur.soc,vmin:S.cur.vmin,tmax:S.cur.tmax,src})}
+ S.lapStart=t;S.lapSrc=src;broadcast();if(view==='live')render();
+}
+
+/* ---------- GPS 자동 랩 ---------- */
+// 출발선 = 기준점(gate)을 지나고 진행 방향에 수직인 선분(폭 gateW m). 궤적이 그 선분을 진행 방향으로 넘으면 랩.
+const R_E=6371000;
+function enu(la,lo,o){return [(lo-o.lon)*Math.PI/180*R_E*Math.cos(o.lat*Math.PI/180),(la-o.lat)*Math.PI/180*R_E]}
+function gpsFix(la,lo,t){
+ const prev=S.trk[S.trk.length-1];
+ S.trk.push([la,lo,t]);if(S.trk.length>6000)S.trk.shift();
+ const g=cfg.gate;if(!g||!cfg.autoLap||!prev)return;
+ const p1=enu(prev[0],prev[1],g),p2=enu(la,lo,g),h=g.hdg*Math.PI/180,dir=[Math.sin(h),Math.cos(h)];
+ const s1=p1[0]*dir[0]+p1[1]*dir[1],s2=p2[0]*dir[0]+p2[1]*dir[1]; // 진행 방향 성분(부호 바뀌면 선을 넘은 것)
+ if(!(s1<0&&s2>=0))return;
+ const f=s1/(s1-s2),x=p1[0]+(p2[0]-p1[0])*f,y=p1[1]+(p2[1]-p1[1])*f,side=Math.abs(-x*dir[1]+y*dir[0]);
+ if(side>cfg.gateW/2)return;
+ const tc=prev[2]+(t-prev[2])*f; // 두 점 사이를 보간해 통과 시각 추정
+ if(S.lapStart!=null&&(tc-S.lapStart)/1000<cfg.minLap)return;
+ markLap(tc,'GPS');
+}
+function hdgAt(i){const a=S.trk[Math.max(0,i-3)],b=S.trk[Math.min(S.trk.length-1,i+3)];if(!a||!b||a===b)return null;const o={lat:a[0],lon:a[1]},[x,y]=enu(b[0],b[1],o);if(Math.hypot(x,y)<1)return null;return (Math.atan2(x,y)*180/Math.PI+360)%360}
+function setGateAt(i){const p=S.trk[i],h=hdgAt(i);if(!p||h==null){toast('이 지점의 진행 방향을 알 수 없어요. 차가 움직인 궤적 위를 눌러 주세요');return}
+ cfg.gate={lat:p[0],lon:p[1],hdg:h};saveCfg();toast('출발선을 지정했어요. 다음 통과부터 자동으로 랩을 찍어요');render()}
+function trackSvg(){
+ const pts=S.trk;if(pts.length<2)return `<div class="note" style="padding:28px 0;text-align:center">GPS 위치가 들어오면 여기에 주행 궤적이 그려져요.</div>`;
+ const o={lat:pts[0][0],lon:pts[0][1]},xy=pts.map(p=>enu(p[0],p[1],o));
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;xy.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+ const W=Math.max(x1-x0,y1-y0,30)*1.12,cx=(x0+x1)/2,cy=(y0+y1)/2,sx=x=>((x-cx)/W+.5)*100,sy=y=>(.5-(y-cy)/W)*100;
+ const line=xy.map(([x,y])=>`${sx(x).toFixed(2)},${sy(y).toFixed(2)}`).join(' '),cur=xy[xy.length-1];
+ let gate='';const g=cfg.gate;
+ if(g){const [gx,gy]=enu(g.lat,g.lon,o),h=g.hdg*Math.PI/180,px=Math.cos(h)*cfg.gateW/2,py=-Math.sin(h)*cfg.gateW/2;
+  gate=`<line x1="${sx(gx-px)}" y1="${sy(gy-py)}" x2="${sx(gx+px)}" y2="${sy(gy+py)}" stroke="#f04452" stroke-width="3" vector-effect="non-scaling-stroke"/><line x1="${sx(gx)}" y1="${sy(gy)}" x2="${sx(gx+Math.sin(h)*cfg.gateW*.4)}" y2="${sy(gy+Math.cos(h)*cfg.gateW*.4)}" stroke="#f04452" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-dasharray="2 2"/>`}
+ return `<svg id="trk" viewBox="0 0 100 100" style="width:100%;aspect-ratio:1/1;max-height:360px;background:#f9fafb;border-radius:12px;cursor:crosshair" data-o="${o.lat},${o.lon},${cx},${cy},${W}"><polyline points="${line}" fill="none" stroke="#3182f6" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".85"/>${gate}<circle cx="${sx(cur[0])}" cy="${sy(cur[1])}" r="1.8" fill="#191f28"/></svg>`;
+}
+function trkClick(e){
+ const sv=e.currentTarget,r=sv.getBoundingClientRect(),[la,lo,cx,cy,W]=sv.dataset.o.split(',').map(Number),o={lat:la,lon:lo};
+ const mx=((e.clientX-r.left)/r.width-.5)*W+cx,my=(.5-(e.clientY-r.top)/r.height)*W+cy;
+ let bi=-1,bd=Infinity;S.trk.forEach((p,i)=>{const [x,y]=enu(p[0],p[1],o),d=Math.hypot(x-mx,y-my);if(d<bd){bd=d;bi=i}});
+ if(bd>W*.08){toast('궤적 선 위를 눌러 주세요');return}
+ setGateAt(bi);
+}
+
+/* ---------- 자율: 출발 전 점검 ---------- */
+function checks(){
+ const c=S.cur,fresh=staleSec()<2,lv=k=>level(k,c[k]);
+ const it=(name,ok,val)=>({name,ok:fresh?ok:null,val});
+ const has=v=>v!=null&&v!=='';
+ return [
+  it('데이터 수신',fresh,fresh?'정상':S.last?`${staleSec().toFixed(1)}초 끊김`:'없음'),
+  it('미션 선택',has(c.mission)?true:null,has(c.mission)?c.mission:'정보 없음'),
+  it('AS 준비',c.as==null?null:c.as===1||c.as===2,c.as==null?'정보 없음':AS_NAMES[c.as]||c.as),
+  it('EBS 작동 가능',c.ebs==null?null:c.ebs===1,c.ebs==null?'정보 없음':c.ebs===1?'정상':'이상'),
+  it('RES 연결',c.res==null?null:c.res===1,c.res==null?'정보 없음':c.res===1?'연결됨':'끊김'),
+  it('GNSS 고정',c.gnss==null?null:c.gnss>=1,c.gnss==null?'정보 없음':['없음','고정','DGPS','','RTK 고정','RTK 부동'][c.gnss]||c.gnss),
+  it('위치추정 수렴',c.loc==null?null:lv('loc')==='',c.loc==null?'정보 없음':fmt(c.loc,2)+' m'),
+  it('LiDAR',c.lidar==null?null:c.lidar===1,c.lidar==null?'정보 없음':c.lidar===1?'정상':'끊김'),
+  it('카메라',c.cam==null?null:c.cam===1,c.cam==null?'정보 없음':c.cam===1?'정상':'끊김'),
+  it('계산기 온도',c.ctemp==null?null:lv('ctemp')==='',c.ctemp==null?'정보 없음':fmt(c.ctemp,0)+'°C'),
+  it('배터리 (SoC·셀)',c.soc==null&&c.vmin==null?null:!lv('soc')&&!lv('vmin')&&!lv('tmax'),c.soc==null?'정보 없음':`${fmt(c.soc,0)}% · ${fmt(c.vmin,3)} V`)
+ ];
+}
+function vAuto(){
+ const c=S.cur,ck=checks(),go=ck.every(x=>x.ok===true),nBad=ck.filter(x=>x.ok===false).length,nUnk=ck.filter(x=>x.ok==null).length;
+ const st=c.as==null?-1:c.as,drv=st===2;
+ const ev=S.events.slice(-4).reverse().map(e=>`${new Date(e.t).toTimeString().slice(0,8)} → ${AS_NAMES[e.as]||e.as}`).join(' · ');
+ const T=(k,l,u,dp)=>tile(k,l,fmt(c[k],dp),u,'',level(k,c[k]),false,k);
+ return `<div class="as s${st}"><div><div class="note" style="margin:0 0 4px;${st===3?'color:#fff':''}">AS 상태${c.mission?` · 미션 <b>${esc(c.mission)}</b>`:''}</div><div class="st">${st<0?'정보 없음':esc(AS_NAMES[st]||st)}</div></div>
+  <div class="meta"><div>EBS<b>${c.ebs==null?'—':c.ebs===1?'정상':'이상'}</b></div><div>RES<b>${c.res==null?'—':c.res===1?'연결':'끊김'}</b></div><div>속도<b>${fmt(c.spd,0)} km/h</b></div><div>SoC<b>${fmt(c.soc,0)}%</b></div></div></div>
+ ${drv?'':`<div class="go ${go?'y':'n'}">${go?'출발 가능 · 모든 점검 통과':`출발 보류 · 이상 ${nBad}개${nUnk?` · 확인 못 함 ${nUnk}개`:''}`}</div>
+ <section class="card" style="margin-bottom:12px"><h3>출발 전 점검</h3><div class="chk">${ck.map(x=>`<div class="${x.ok===true?'y':x.ok===false?'n':''}"><i>${x.ok===true?'✓':x.ok===false?'✕':'?'}</i><span>${esc(x.name)}<small>${esc(x.val)}</small></span></div>`).join('')}</div>
+ <p class="note">"확인 못 함"은 차 컴퓨터가 그 값을 보내지 않는다는 뜻이에요. 모든 항목이 초록이어야 출발 가능으로 바뀌어요.</p></section>`}
+ <div class="grid">${T('cte','경로 추종 오차','m',2)}${T('loc','위치추정 오차','m',2)}${T('cones','인식 콘','개',0)}${T('ping','통신 지연','ms',0)}${T('cpu','계산기 부하','%',0)}${T('ctemp','계산기 온도','°C',0)}${T('vmin','셀 최저 전압','V',3)}${T('tmax','배터리 최고 온도','°C',0)}</div>
+ ${ev?`<p class="note">상태 변화: ${esc(ev)}</p>`:''}`;
 }
 
 /* ---------- 화면 ---------- */
@@ -157,8 +290,7 @@ function vLive(){
  const banner=top?`<div class="banner ${top.lv}">${top.lv==='crit'?'■':'▲'} ${esc(al.map(x=>x.t).join(' · '))}</div>`:`<div class="banner ok">● 정상 · ${S.frames}프레임 · ${st<1?'방금':st.toFixed(1)+'초 전'} 수신</div>`;
  const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null,last=S.laps[S.laps.length-1];
  const running=S.lapStart!=null?(Date.now()-S.lapStart)/1000:null;
- return `${banner}
- <div class="grid">
+ const mid=cfg.mode==='auto'?vAuto():`<div class="grid">
   ${tile('soc','SoC',fmt(c.soc,0),'%','',level('soc',c.soc),false,'soc')}
   ${tile('vmin','셀 최저 전압',fmt(c.vmin,3),'V',`최고 ${fmt(c.vmax,3)} V`,level('vmin',c.vmin),false,'vmin')}
   ${tile('delta','셀 편차',fmt(c.delta,0),'mV','최고 − 최저',level('delta',c.delta),false,'delta')}
@@ -167,7 +299,9 @@ function vLive(){
   ${tile('spd','속도',fmt(c.spd,0),'km/h','','',false,'spd')}
   ${tile('lat','횡가속도',fmt(c.lat,2),'g','','',false,'lat')}
   ${tile('brk','브레이크',fmt(c.brk,1),'bar','','',false,'brk')}
- </div>
+ </div>`;
+ return `${banner}
+ ${mid}
  <div class="row2">
   <section class="card"><h3>랩</h3>
    <div class="laps"><button class="pri big" data-act="lap">랩 ● ${S.laps.length+(S.lapStart!=null?1:0)||1}</button>
@@ -175,8 +309,18 @@ function vLive(){
     <div><div class="note">직전</div><div style="font-size:22px;font-weight:800;font-variant-numeric:tabular-nums">${fmtLap(last?.s)}</div></div>
     <div><div class="note">베스트</div><div style="font-size:22px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums">${fmtLap(best)}</div></div>
     <button data-act="lapReset" style="margin-left:auto">초기화</button></div>
-   <p class="note">차가 컨트롤 라인을 지날 때 누르세요. 스페이스바도 돼요. 데이터에 <code>lap=1</code>이 오면 자동으로 찍혀요.</p>
-   ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td></tr>`).join('')}</tbody></table>`:''}
+   <p class="note">${cfg.gate&&cfg.autoLap?'<b style="color:var(--blue)">GPS 자동 랩 켜짐</b> · 차가 빨간 출발선을 지나면 자동으로 찍혀요. ':'GPS가 들어오면 아래 궤적에서 출발선을 지정해 자동으로 찍을 수 있어요. '}버튼이나 스페이스바로 직접 찍어도 돼요.</p>
+   ${S.laps.length?`<table style="margin-top:8px"><thead><tr><th>랩</th><th class="n">시간</th><th class="n">SoC</th><th class="n">셀 최저</th><th class="n">온도</th><th>방식</th></tr></thead><tbody>${[...S.laps].reverse().slice(0,12).map(l=>`<tr class="${l.s===best?'best':''}"><td>${l.n}</td><td class="n">${fmtLap(l.s)}</td><td class="n">${fmt(l.soc,0)}%</td><td class="n">${fmt(l.vmin,3)}</td><td class="n">${fmt(l.tmax,0)}°C</td><td class="note">${esc(l.src||'')}</td></tr>`).join('')}</tbody></table>`:''}
+  </section>
+  <section class="card"><h3>트랙 · 자동 랩</h3>
+   ${trackSvg()}
+   <p class="note">${cfg.gate?'빨간 선이 출발선, 점선이 진행 방향이에요. 궤적의 다른 곳을 누르면 옮겨져요.':S.trk.length>1?'궤적에서 출발선 위치를 눌러 주세요. 그 지점의 진행 방향에 수직으로 선이 생겨요.':''}</p>
+   <div class="laps" style="margin-top:8px">
+    <button data-act="gateHere">지금 차 위치를 출발선으로</button>
+    ${cfg.gate?`<button data-act="autoLap">${cfg.autoLap?'자동 랩 끄기':'자동 랩 켜기'}</button><button data-act="gateClear">출발선 지우기</button>`:''}
+    <label class="note" style="display:flex;align-items:center;gap:6px">선 폭 <input type="number" min="4" max="80" step="1" data-gw value="${cfg.gateW}" style="width:64px"> m</label>
+    <label class="note" style="display:flex;align-items:center;gap:6px">최소 랩 <input type="number" min="3" max="600" step="1" data-ml value="${cfg.minLap}" style="width:64px"> 초</label>
+   </div>
   </section>
   <section class="card"><h3>수신 원본</h3><pre class="log" id="rawlog">${esc(S.raw.slice(-60).join('\n'))||'수신기를 연결하거나 데모를 켜세요.'}</pre></section>
  </div>`;
@@ -191,10 +335,17 @@ function vSetup(){
   <label class="f">통신 속도 (baud)<select id="baud">${[9600,19200,38400,57600,115200,230400,460800,921600].map(b=>`<option ${+cfg.baud===b?'selected':''}>${b}</option>`).join('')}</select></label>
   <label class="f">데이터 형식<select id="fmt">${[['auto','자동 판별'],['kv','key=value'],['json','JSON 한 줄'],['csv','CSV (열 순서 지정)']].map(([v,n])=>`<option value="${v}" ${cfg.format===v?'selected':''}>${n}</option>`).join('')}</select></label>
   <label class="f" style="grid-column:1/-1">CSV 열 순서<input id="cols" value="${esc(cfg.csvCols)}"></label></div>
-  <p class="note">인식하는 이름: ${CH.map(c=>`<b>${c.key}</b>(${c.alias.slice(1,3).join('/')})`).join(' · ')} · lap</p>
+  <p class="note">인식하는 이름: ${CH.map(c=>`<b>${c.key}</b>(${c.alias.slice(1,3).join('/')})`).join(' · ')} · lap · GPS는 <b>glat</b>/<b>glon</b> 또는 NMEA(<code>$GPRMC</code>, <code>$GPGGA</code>)</p>
+  <p class="note">자율주행: ${AX.map(c=>`<b>${c.key}</b>`).join(' · ')}</p>
   <p class="note">예) <code>soc=82,vmin=3.712,vmax=3.761,tmax=41,vinv=68.2,spd=54</code></p></section>
+ <section class="card" style="margin-top:12px"><h3>차 컴퓨터 (자율주행)</h3><div class="form">
+  <label class="f" style="grid-column:1/-1">상태 웹소켓 주소 (ROS2 → JSON 한 줄씩)<input id="wsUrl" value="${esc(cfg.wsUrl)}"></label>
+  <label class="f" style="grid-column:1/-1">Foxglove 브리지 주소<input id="fgUrl" value="${esc(cfg.fgUrl)}"></label></div>
+  <p class="note">차 컴퓨터가 메시지 하나에 <code>{"as":"driving","mission":"trackdrive","ebs":1,"res":1,"gnss":4,"loc":0.08,"cte":0.12,"cones":14,"cpu":63,"ctemp":61,"ping":40,"lidar":1,"cam":1}</code>처럼 보내면 돼요. 배터리 값을 같이 보내도 돼요.</p>
+  <p class="note">이 페이지는 https라서 <code>ws://</code> 주소는 브라우저가 막을 수 있어요. 차 쪽에 <code>wss://</code>를 세우거나, 이 페이지를 내려받아 노트북에서 <code>http://localhost</code>로 열면 돼요.</p></section>
  <section class="card" style="margin-top:12px"><h3>경고 기준</h3>
   ${row('soc','SoC','%','low')}${row('vmin','셀 최저 전압','V','low')}${row('delta','셀 편차','mV','high')}${row('tmax','배터리 최고 온도','°C','high')}${row('stale','데이터 끊김','초','high')}
+  <h3 style="margin-top:16px">자율주행</h3>${row('cte','경로 추종 오차','m','high')}${row('loc','위치추정 오차','m','high')}${row('cpu','계산기 부하','%','high')}${row('ctemp','계산기 온도','°C','high')}${row('ping','통신 지연','ms','high')}
   <p class="note">기본값은 예시예요. 팀 BMS 사양에 맞춰 바꾸세요.</p></section>
  <section class="card" style="margin-top:12px"><h3>수신 테스트</h3><p class="note" style="margin-top:0">무선 모듈이 내보내는 한 줄을 붙여 넣고 해석 결과를 확인하세요.</p>
   <div class="laps" style="margin-top:8px"><input id="probe" placeholder="수신된 한 줄"><button data-act="probe">해석</button></div><pre class="log" id="probeOut" style="height:auto;min-height:60px;margin-top:8px"></pre></section>
@@ -206,7 +357,7 @@ function render(){
  $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);
  const rl=$('#rawlog');if(rl)rl.scrollTop=rl.scrollHeight;
 }
-function soft(){if(view!=='live')return;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
+function soft(){if(view!=='live')return;if(/INPUT|SELECT/.test(document.activeElement?.tagName||''))return;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
 setInterval(()=>{if(view==='live'){const r=$('[data-run]');if(S.lapStart!=null&&r)r.textContent=fmtLap((Date.now()-S.lapStart)/1000);if(S.last&&staleSec()>1.5)soft()}},250);
 function route(){const h=location.hash.slice(1);view=['live','log','setup'].includes(h)?h:'live';render()}
 addEventListener('hashchange',route);
@@ -230,6 +381,31 @@ async function serClose(){serOn=false;try{await reader?.cancel()}catch(e){}try{a
 $('#serBtn').addEventListener('click',serConnect);
 navigator.serial?.addEventListener?.('disconnect',()=>{if(serOn){serOn=false;setSer('off','수신기 빠짐');toast('수신기가 빠졌어요')}});
 
+/* ---------- 모드 ---------- */
+function setMode(m){cfg.mode=m;saveCfg();$$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));broadcast(true);render()}
+$('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
+$$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===cfg.mode));
+
+/* ---------- 차 컴퓨터 (WebSocket) ---------- */
+let ws=null,wsWant=false,wsRetry=0;
+function setWs(c,t){$('#wsDot').className='dot '+c;$('#wsTxt').textContent=t}
+function wsOpen(){
+ const u=cfg.wsUrl;if(!/^wss?:\/\//.test(u)){toast('설정 탭에서 차 컴퓨터 주소를 넣어 주세요');location.hash='setup';return}
+ if(location.protocol==='https:'&&u.startsWith('ws://')&&!/^ws:\/\/(localhost|127\.)/.test(u))toast('https 페이지에서는 ws:// 연결이 막힐 수 있어요. 안 되면 설정 탭 안내를 보세요');
+ setWs('warn','연결 중…');
+ try{ws=new WebSocket(u)}catch(e){setWs('off','주소 오류');return}
+ ws.onopen=()=>{wsRetry=0;setWs('on','차 컴퓨터 연결됨')};
+ ws.onmessage=ev=>{if(typeof ev.data!=='string')return;ev.data.split(/\r?\n/).forEach(l=>{if(l.trim())ingest(parseLine(l),l)});soft()};
+ ws.onclose=()=>{ws=null;if(wsWant){setWs('off','끊김 · 재연결 중');setTimeout(()=>{if(wsWant)wsOpen()},Math.min(5000,500*2**wsRetry++))}else setWs('','차 컴퓨터')};
+ ws.onerror=()=>{};
+}
+$('#wsBtn').addEventListener('click',()=>{if(wsWant){wsWant=false;try{ws&&ws.close()}catch(e){}setWs('','차 컴퓨터');return}wsWant=true;wsOpen()});
+// Foxglove: 센서·경로 같은 깊은 디버깅은 여기서 (역할 분리)
+$('#fgBtn').addEventListener('click',()=>{const u=cfg.fgUrl;open(`https://app.foxglove.dev/?ds=foxglove-websocket&ds.url=${encodeURIComponent(u)}`,'_blank','noopener')});
+
+/* ---------- 경고음 ---------- */
+let actx=null;function beep(){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.6)}catch(e){}}
+
 /* ---------- 데모 ---------- */
 let demo=null;
 function demoToggle(){
@@ -237,8 +413,9 @@ function demoToggle(){
  let soc=100,t=28,k=0;$('#demoDot').className='dot blue';toast('데모 데이터를 10Hz로 흘려요');
  demo=setInterval(()=>{k++;const ph=k/10;soc=Math.max(0,soc-0.012);t=Math.min(58,t+0.004);
   const load=Math.abs(Math.sin(ph/3));const vbase=3.4+soc/100*0.75,dl=0.02+0.12*(1-soc/100)*load;
-  const line=`soc=${soc.toFixed(1)},vmin=${(vbase-dl).toFixed(3)},vmax=${(vbase+0.01).toFixed(3)},tmax=${t.toFixed(1)},vinv=${(55+15*load).toFixed(1)},spd=${(30+35*load).toFixed(0)},lat=${(1.4*Math.sin(ph/2)).toFixed(2)},brk=${(load<.2?25*(.2-load)*5:0).toFixed(1)}${k%650===0?',lap=1':''}`;
-  ingest(parseLine(line),line);soft()},100);
+  const line=`soc=${soc.toFixed(1)},vmin=${(vbase-dl).toFixed(3)},vmax=${(vbase+0.01).toFixed(3)},tmax=${t.toFixed(1)},vinv=${(55+15*load).toFixed(1)},spd=${(30+35*load).toFixed(0)},lat=${(1.4*Math.sin(ph/2)).toFixed(2)},brk=${(load<.2?25*(.2-load)*5:0).toFixed(1)}${k%3===0?`,glat=${(37.5505+0.0009*Math.cos(ph*2*Math.PI/62)).toFixed(6)},glon=${(126.9250+0.0018*Math.sin(ph*2*Math.PI/62)+0.0004*Math.sin(ph*4*Math.PI/62)).toFixed(6)}`:''}`;
+  let ax='';if(cfg.mode==='auto'){const as=k<40?1:k>2600?4:2;ax=`,as=${as},mission=trackdrive,ebs=1,res=1,gnss=4,loc=${(0.05+0.03*Math.abs(Math.sin(ph/7))).toFixed(2)},cte=${(as===2?0.08+0.12*load:0).toFixed(2)},cones=${as===2?Math.round(10+6*load):12},cpu=${Math.round(as===2?55+25*load:20)},ctemp=${Math.round(52+t/6)},ping=${Math.round(30+20*Math.random())},lidar=1,cam=1`}
+  const L=line+ax;ingest(parseLine(L),L);soft()},100);
 }
 $('#demoBtn').addEventListener('click',demoToggle);
 
@@ -257,9 +434,9 @@ function share(){
  peer.on('error',e=>{if(e&&e.type==='unavailable-id'){try{peer.destroy()}catch(x){}peer=null;newCode();share();return}if(e&&e.type==='peer-unavailable')return;setSh('off','공유 오류: '+(e&&e.type||''))});
 }
 $('#shareBtn').addEventListener('click',share);
-function snapshot(){const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null;return {t:'s',cur:S.cur,last:S.last,frames:S.frames,thr:cfg.thr,laps:S.laps.slice(-10),lapStart:S.lapStart,best,now:Date.now()}}
+function snapshot(){const best=S.laps.length?Math.min(...S.laps.map(l=>l.s)):null;const ck=cfg.mode==='auto'?checks():null;return {t:'s',mode:cfg.mode,go:ck?ck.every(x=>x.ok===true):null,cur:S.cur,last:S.last,frames:S.frames,thr:cfg.thr,laps:S.laps.slice(-10),lapStart:S.lapStart,best,now:Date.now()}}
 function sendFull(c){try{c.send(snapshot())}catch(e){}}
-let bcT=0;function broadcast(){if(!conns.size)return;const n=Date.now();if(n-bcT<200)return;bcT=n;const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}
+let bcT=0;function broadcast(force){if(!conns.size)return;const n=Date.now();if(!force&&n-bcT<200)return;bcT=n;const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}
 setInterval(()=>{if(conns.size){const m=snapshot();conns.forEach(c=>{try{c.open&&c.send(m)}catch(e){}})}},1000);
 
 /* ---------- 내보내기 ---------- */
@@ -270,13 +447,18 @@ const csvq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='lap')markLap();
+ else if(a==='gateHere')setGateAt(S.trk.length-1);
+ else if(a==='gateClear'){cfg.gate=null;saveCfg();render()}
+ else if(a==='autoLap'){cfg.autoLap=!cfg.autoLap;saveCfg();render()}
  else if(a==='lapReset'){S.laps=[];S.lapStart=null;render()}
- else if(a==='csv'){const keys=['t',...CH.map(c=>c.key)];dl(`lighton_${stamp()}.csv`,[keys.join(','),...S.rec.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
- else if(a==='lapcsv'){dl(`lighton_laps_${stamp()}.csv`,['lap,time_s,soc,vmin,tmax',...S.laps.map(l=>[l.n,l.s.toFixed(3),l.soc,l.vmin,l.tmax].map(csvq).join(','))].join('\n'))}
+ else if(a==='csv'){const keys=['t',...CH.map(c=>c.key),'glat','glon',...AX.map(c=>c.key)];dl(`lighton_${stamp()}.csv`,[keys.join(','),...S.rec.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
+ else if(a==='lapcsv'){dl(`lighton_laps_${stamp()}.csv`,['lap,time_s,soc,vmin,tmax,source',...S.laps.map(l=>[l.n,l.s.toFixed(3),l.soc,l.vmin,l.tmax,l.src].map(csvq).join(','))].join('\n'))}
  else if(a==='clear'){S.rec=[];render();toast('기록을 비웠어요')}
  else if(a==='probe'){const r=parseLine($('#probe').value);$('#probeOut').textContent=r?JSON.stringify(r,null,1):'인식된 값이 없어요. 형식이나 이름을 확인하세요.'}
- else if(a==='saveCfg'){cfg.baud=+$('#baud').value;cfg.format=$('#fmt').value;cfg.csvCols=$('#cols').value;$$('[data-thr]').forEach(i=>{const v=parseFloat(i.value);if(Number.isFinite(v))cfg.thr[i.dataset.thr][+i.dataset.i]=v});saveCfg();toast('저장했어요'+(serOn?' · 통신 속도는 수신기를 다시 연결하면 적용돼요':''))}
+ else if(a==='saveCfg'){cfg.baud=+$('#baud').value;cfg.format=$('#fmt').value;cfg.csvCols=$('#cols').value;cfg.wsUrl=$('#wsUrl').value.trim();cfg.fgUrl=$('#fgUrl').value.trim();$$('[data-thr]').forEach(i=>{const v=parseFloat(i.value);if(Number.isFinite(v))cfg.thr[i.dataset.thr][+i.dataset.i]=v});saveCfg();toast('저장했어요'+(serOn?' · 통신 속도는 수신기를 다시 연결하면 적용돼요':''))}
 });
+document.addEventListener('click',e=>{const t=e.target.closest('#trk');if(t)trkClick({currentTarget:t,clientX:e.clientX,clientY:e.clientY})});
+document.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-gw]')){const v=+t.value;if(v>=2){cfg.gateW=v;saveCfg()}}else if(t.matches('[data-ml]')){const v=+t.value;if(v>=1){cfg.minLap=v;saveCfg()}}});
 document.addEventListener('keydown',e=>{if(view==='live'&&e.key===' '&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();markLap()}});
 addEventListener('beforeunload',e=>{if(S.rec.length>50){e.preventDefault();e.returnValue=''}});
 route();
