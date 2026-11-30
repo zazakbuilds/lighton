@@ -76,6 +76,7 @@ textarea{font:13px/1.5 ui-monospace,Menlo,monospace;min-height:120px}
  </div>
  <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="#setup" data-v="setup">설정</a></nav>
  <div id="main"></div>
+ <div id="player" hidden></div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="peerjs.min.js"></script>
@@ -246,6 +247,7 @@ function drawCh(cv,k,lv,dp){
 /* ---------- 랩 ---------- */
 function markLap(t=Date.now(),src='수동'){
  if(S.lapStart!=null){S.laps.push({n:S.laps.length+1,s:(t-S.lapStart)/1000,soc:S.cur.soc,vmin:S.cur.vmin,tmax:S.cur.tmax,src})}
+ S.rec.push({t:new Date(t).toISOString(),lap:S.laps.length+1});
  S.lapStart=t;S.lapSrc=src;broadcast();if(view==='live')render();
 }
 
@@ -401,6 +403,7 @@ let rq=0;
 function render(){
  const sy=scrollY;$('#main').innerHTML=({live:vLive,log:vLog,setup:vSetup})[view]();trkAt=0;rawN=-1;
  $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);update();
+ const pl=$('#player');if(pl){pl.hidden=view!=='log';if(view==='log')window.LOPlayer?.show()}
 }
 // 받은 줄은 바로 상태에 반영, 그리기는 한 프레임에 한 번
 function soft(){if(view!=='live'||rq)return;rq=requestAnimationFrame(()=>{rq=0;update()})}
@@ -428,6 +431,7 @@ async function serClose(){serOn=false;try{await reader?.cancel()}catch(e){}try{a
 $('#serBtn').addEventListener('click',serConnect);
 navigator.serial?.addEventListener?.('disconnect',()=>{if(serOn){serOn=false;setSer('off','수신기 빠짐');toast('수신기가 빠졌어요')}});
 
+window.LO={rec:()=>S.rec};
 /* ---------- 모드 ---------- */
 function setMode(m){cfg.mode=m;saveCfg();$$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));broadcast(true);render()}
 $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
@@ -498,7 +502,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='gateClear'){cfg.gate=null;saveCfg();render()}
  else if(a==='autoLap'){cfg.autoLap=!cfg.autoLap;saveCfg();render()}
  else if(a==='lapReset'){S.laps=[];S.lapStart=null;render()}
- else if(a==='csv'){const keys=['t',...CH.map(c=>c.key),'glat','glon',...AX.map(c=>c.key)];dl(`lighton_${stamp()}.csv`,[keys.join(','),...S.rec.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
+ else if(a==='csv'){const keys=['t','lap',...CH.map(c=>c.key),'glat','glon',...AX.map(c=>c.key)];dl(`lighton_${stamp()}.csv`,[keys.join(','),...S.rec.map(r=>keys.map(k=>csvq(r[k])).join(','))].join('\n'))}
  else if(a==='lapcsv'){dl(`lighton_laps_${stamp()}.csv`,['lap,time_s,soc,vmin,tmax,source',...S.laps.map(l=>[l.n,l.s.toFixed(3),l.soc,l.vmin,l.tmax,l.src].map(csvq).join(','))].join('\n'))}
  else if(a==='clear'){S.rec=[];render();toast('기록을 비웠어요')}
  else if(a==='probe'){const r=parseLine($('#probe').value);$('#probeOut').textContent=r?JSON.stringify(r,null,1):'인식된 값이 없어요. 형식이나 이름을 확인하세요.'}
@@ -511,4 +515,5 @@ addEventListener('beforeunload',e=>{if(S.rec.length>50){e.preventDefault();e.ret
 route();
 }
 </script>
+<script src="player.js"></script>
 </body></html>
