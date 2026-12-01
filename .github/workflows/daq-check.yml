@@ -1,0 +1,51 @@
+name: DAQ browser checks
+on:
+  push:
+    paths: ['daq.html', 'index.html', '.github/workflows/daq-check.yml']
+permissions:
+  contents: read
+jobs:
+  telemetry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify dashboard inputs with synthetic records
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/daq-check" --no-package-lock playwright-core@1.55.0
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          cd "$RUNNER_TEMP/daq-check"
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright-core';
+          import assert from 'node:assert/strict';
+          const browser = await chromium.launch({channel:'chrome', headless:true});
+          try {
+            const page = await browser.newPage();
+            page.setDefaultTimeout(7000);
+            const errors = [];
+            page.on('pageerror', e => errors.push(e.message));
+            await page.goto('http://127.0.0.1:8000/daq.html');
+            await page.getByText('합성 예제로 보기').click();
+            await page.locator('#readout').filter({hasText:' A'}).waitFor();
+            await page.locator('#channel').selectOption('팩 전압');
+            await page.locator('#readout').filter({hasText:' V'}).waitFor();
+            const record = (type,time) => {const b=Buffer.alloc(24);b[0]=174;b[1]=type;b.writeUInt32LE(time,4);if(type===1)b[8]=1;if(type===6)b.writeInt16LE(4096,8);let v=0;for(let i=0;i<24;i+=4)v^=b.readUInt32LE(i);b.writeUInt16LE(((v&65535)+(v>>>16))&65535,2);return b};
+            await page.locator('#file').setInputFiles({name:'example.log',mimeType:'application/octet-stream',buffer:Buffer.concat([record(1,0),record(6,1000)])});
+            await page.locator('#readout').filter({hasText:'1.000 g'}).waitFor();
+            const row={type:'GPS',timestamp:1000,speed:32};
+            await page.locator('#file').setInputFiles({name:'example.jsonl',mimeType:'text/plain',buffer:Buffer.from(JSON.stringify(row))});
+            await page.locator('#readout').filter({hasText:'32.000 km/h'}).waitFor();
+            const data={x:{kind:'time',unit:'s',values:[0,1]},series:[{channel_id:'voltage',unit:'V',values:[300,301]}]};
+            await page.locator('#file').setInputFiles({name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+            await page.locator('#readout').filter({hasText:'301.000 V'}).waitFor();
+            await page.route('https://daq.example.test/api/**',route=>{const path=new URL(route.request().url()).pathname;const body=path.endsWith('/sessions')?[{sid:'test',title:'test',car:'LEF'}]:path.endsWith('/channels')?[{channel_id:'voltage',label:'Voltage',unit:'V'}]:data;return route.fulfill({json:body,headers:{'access-control-allow-origin':'http://127.0.0.1:8000','access-control-allow-credentials':'true'}})});
+            await page.getByRole('button',{name:'팀 DAQ 서버'}).click();
+            await page.locator('#origin').fill('https://daq.example.test');
+            await page.getByText('세션 불러오기').click();
+            await page.locator('#readout').filter({hasText:'301.000 V'}).waitFor();
+            await page.locator('#status').filter({hasText:'LEF'}).waitFor();
+            assert.deepEqual(errors,[]);
+          } finally {await browser.close()}
+          JS
