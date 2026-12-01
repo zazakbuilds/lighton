@@ -1,7 +1,7 @@
 name: DAQ browser checks
 on:
   push:
-    paths: ['daq.html', 'index.html', '.github/workflows/daq-check.yml']
+    paths: ['daq.js', 'daq.html', 'index.html', '.github/workflows/daq-check.yml']
 permissions:
   contents: read
 jobs:
@@ -27,6 +27,9 @@ jobs:
             const errors = [];
             page.on('pageerror', e => errors.push(e.message));
             await page.goto('http://127.0.0.1:8000/daq.html');
+            await page.waitForURL('**/#daq');
+            assert.equal(await page.locator('nav.tabs').count(),1);
+            assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
             await page.getByText('합성 예제로 보기').click();
             await page.locator('#readout').filter({hasText:' A'}).waitFor();
             await page.locator('#channel').selectOption('팩 전압');
@@ -46,6 +49,11 @@ jobs:
             await page.getByText('세션 불러오기').click();
             await page.locator('#readout').filter({hasText:'301.000 V'}).waitFor();
             await page.locator('#status').filter({hasText:'LEF'}).waitFor();
+            await page.locator('a[data-v="live"]').click();
+            await page.locator('#daqView').waitFor({state:'hidden'});
+            await page.locator('a[data-v="daq"]').click();
+            await page.locator('#daqView').waitFor({state:'visible'});
+            await page.locator('#readout').filter({hasText:'301.000 V'}).waitFor();
             assert.deepEqual(errors,[]);
           } finally {await browser.close()}
           JS
