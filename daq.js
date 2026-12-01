@@ -6,14 +6,78 @@ const channels=new Map((window.LO?.channels||[]).map(c=>[c.key,[c.name,c.unit||'
 const archive={V:['팩 전압','V'],I:['팩 전류','A'],P:['전력','kW'],E:['누적 에너지','kWh'],ay:['횡가속도','g'],ax:['종가속도','g'],s1:['서스펜션 변위 1',''],s2:['서스펜션 변위 2',''],rpm:['모터 회전수','rpm'],tm:['모터 온도','°C'],tb:['배터리 온도','°C'],glat:['GPS 위도','°'],glon:['GPS 경도','°']};
 for(const [k,v] of Object.entries(archive))channels.set(k,v);
 function stop(){epoch++;request?.abort();request=null}
-function reset(label){series.clear();events=[];cursor=null;start=null;axis='시간';xunit='s';title=label;$('channel').replaceChildren();$('plot').hidden=true;$('eventPanel').hidden=true}
+function reset(label){pinned=false;series.clear();events=[];cursor=null;start=null;axis='시간';xunit='s';title=label;$('channel').replaceChildren();$('plot').hidden=true;$('eventPanel').hidden=true}
 function choose(next){stop();mode=next;reset(next==='live'?'라이트온 실시간':'');$('pickers').hidden=true;for(const id of ['record','live','server'])$(id).hidden=id!==next;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===next));note({record:'팀 세션 폴더 또는 주행 파일을 선택하세요.',live:'차량 데이터 수신 대기 중',server:'팀 서버에 로그인한 뒤 세션을 불러오세요.'}[next]);if(next==='live')loadHistory();show()}
 $('tabs').onclick=e=>{if(e.target.dataset.mode)choose(e.target.dataset.mode)};
 function point(key,x,y,unit=''){if(!Number.isFinite(x)||(!Number.isFinite(y)&&y!==null))return;let s=series.get(key);if(!s){s={unit,xy:[]};series.set(key,s);$('channel').add(new Option(key,key))}s.xy.push([x,y]);if(mode==='live'&&s.xy.length>2400)s.xy.splice(0,400)}
 function addEvent(s){events.push(s);if(events.length>80)events.shift()}
 function show(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;draw();$('eventPanel').hidden=!events.length;$('notes').textContent=events.join('\n')})}
-function draw(){if($('daqView').hidden)return;const s=series.get($('channel').value);$('plot').hidden=!s;if(!s)return;$('title').textContent=title;const cv=$('chart'),w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;const c=cv.getContext('2d');c.scale(dpr,dpr);const xy=s.xy;if(!xy.length)return;let min=Infinity,max=-Infinity,xmin=Infinity,xmax=-Infinity;for(const [x,y] of xy){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);if(y!==null){min=Math.min(min,y);max=Math.max(max,y)}}if(!Number.isFinite(min)){ $('readout').textContent='유효 표본 없음';return }const l=60,r=w-15,top=18,bottom=h-35,X=x=>l+(x-xmin)/(xmax-xmin||1)*(r-l),Y=y=>max===min?(top+bottom)/2:bottom-(y-min)/(max-min)*(bottom-top);c.font='11px system-ui';for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;c.strokeStyle='#e5e8eb';c.beginPath();c.moveTo(l,y);c.lineTo(r,y);c.stroke();c.fillStyle='#6b7684';c.fillText((max-(max-min)*i/4).toFixed(2),2,y+4)}c.fillText(xmin.toFixed(1)+' '+xunit,l,h-8);c.textAlign='right';c.fillText(xmax.toFixed(1)+' '+xunit,r,h-8);c.strokeStyle='#3182f6';c.lineWidth=1.6;c.beginPath();let pen=false,nearest=null;const focus=cursor===null?xmax:xmin+cursor*(xmax-xmin);for(const [x,y] of xy){if(y===null){pen=false;continue}if(pen)c.lineTo(X(x),Y(y));else c.moveTo(X(x),Y(y));pen=true;if(!nearest||Math.abs(x-focus)<Math.abs(nearest[0]-focus))nearest=[x,y]}c.stroke();if(nearest){const [x,y]=nearest;c.fillStyle='#191f28';c.beginPath();c.arc(X(x),Y(y),3,0,Math.PI*2);c.fill();$('readout').textContent=axis+' '+x.toFixed(2)+' '+xunit+'　 /　'+y.toFixed(3)+' '+s.unit}}
-$('channel').onchange=show;$('chart').onpointermove=e=>{const rect=e.currentTarget.getBoundingClientRect();cursor=Math.max(0,Math.min(1,(e.clientX-rect.left-60)/(rect.width-75)));show()};window.addEventListener('resize',show);
+let pinned=false;
+let chartRange=null;
+const valuesPanel=document.createElement('div');
+valuesPanel.className='cursor-values';
+const release=document.createElement('button');
+release.type='button';
+release.textContent='커서 고정 해제';
+release.hidden=true;
+$('readout').after(release,valuesPanel);
+function unpin(){
+  pinned=false;
+  cursor=null;
+  show();
+}
+release.onclick=unpin;
+
+function renderValues(focus){
+  const fragment=document.createDocumentFragment();
+  for(const [name,channel] of series){
+    const item=document.createElement('span');
+    const sample=channel.xy.find(([x])=>x===focus);
+    const value=sample?.[1];
+    item.textContent=name+'  '+(value==null?'—':Number(value.toFixed(3))+' '+channel.unit);
+    fragment.append(item);
+  }
+  valuesPanel.replaceChildren(fragment);
+  release.hidden=!pinned;
+}
+function draw(){if($('daqView').hidden)return;const s=series.get($('channel').value);$('plot').hidden=!s;if(!s)return;$('title').textContent=title;const cv=$('chart'),w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;const c=cv.getContext('2d');c.scale(dpr,dpr);const xy=s.xy;if(!xy.length)return;let min=Infinity,max=-Infinity,xmin=Infinity,xmax=-Infinity;for(const [x,y] of xy){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);if(y!==null){min=Math.min(min,y);max=Math.max(max,y)}}chartRange=[xmin,xmax];
+if(!Number.isFinite(min)){min=0;max=0;}const l=60,r=w-15,top=18,bottom=h-35,X=x=>l+(x-xmin)/(xmax-xmin||1)*(r-l),Y=y=>max===min?(top+bottom)/2:bottom-(y-min)/(max-min)*(bottom-top);c.font='11px system-ui';for(let i=0;i<5;i++){const y=top+(bottom-top)*i/4;c.strokeStyle='#e5e8eb';c.beginPath();c.moveTo(l,y);c.lineTo(r,y);c.stroke();c.fillStyle='#6b7684';c.fillText((max-(max-min)*i/4).toFixed(2),2,y+4)}c.fillText(xmin.toFixed(1)+' '+xunit,l,h-8);c.textAlign='right';c.fillText(xmax.toFixed(1)+' '+xunit,r,h-8);c.strokeStyle='#3182f6';c.lineWidth=1.6;c.beginPath();let pen=false;
+const target=cursor??xmax;
+let nearest=xy[0][0];
+for(const [x,y] of xy){
+  if(Math.abs(x-target)<Math.abs(nearest-target))nearest=x;
+  if(y===null){pen=false;continue}
+  if(pen)c.lineTo(X(x),Y(y));else c.moveTo(X(x),Y(y));
+  pen=true;
+}
+c.stroke();
+const focus=pinned?cursor:nearest;
+if(focus>=xmin&&focus<=xmax){
+  c.strokeStyle='#475569';
+  c.setLineDash([4,4]);
+  c.beginPath();c.moveTo(X(focus),top);c.lineTo(X(focus),bottom);c.stroke();
+}
+$('readout').textContent=(pinned?'고정 · ':'')+axis+' '+Number(focus.toFixed(3))+' '+xunit+'  ·  — 해당 지점 표본 없음';
+renderValues(focus);
+}
+function pointerAxis(event){
+  const rect=$('chart').getBoundingClientRect();
+  const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left-60)/Math.max(1,rect.width-75)));
+  return chartRange[0]+fraction*(chartRange[1]-chartRange[0]);
+}
+$('channel').onchange=show;
+$('chart').onpointermove=e=>{
+  if(pinned||!chartRange)return;
+  cursor=pointerAxis(e);show();
+};
+$('chart').onclick=e=>{
+  const xy=series.get($('channel').value)?.xy;
+  if(!xy?.length||!chartRange)return;
+  const target=pointerAxis(e);
+  cursor=xy.reduce((best,[x])=>Math.abs(x-target)<Math.abs(best-target)?x:best,xy[0][0]);
+  pinned=true;show();
+};
+window.addEventListener('resize',show);
 function readSeries(d){if(!Array.isArray(d?.x?.values)||!Array.isArray(d.series))throw Error('LightOn DAQ 시계열 형식이 아닙니다.');axis=d.x.kind==='time'?'시간':'거리';xunit=d.x.unit||'';for(const ch of d.series){if(!Array.isArray(ch.values)||ch.values.length!==d.x.values.length)throw Error('채널과 축의 표본 개수가 다릅니다.');for(let i=0;i<ch.values.length;i++)point(ch.channel_id,d.x.values[i],ch.values[i],ch.unit)}if(!series.size)throw Error('표시 가능한 채널이 없습니다.')}
 
 function channelPoint(key,time,value){const ch=channels.get(key);if(!ch||value==null||String(value).trim()==='')return;const n=Number(value);if(Number.isFinite(n))point(ch[0],time,n,ch[1])}
