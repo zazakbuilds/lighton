@@ -33,7 +33,7 @@ a.btn,button{font:inherit;font-weight:700;border:0;background:var(--soft);color:
 </style></head><body>
 <div class="wrap">
  <div class="top"><h1>LightOn <span>Pit</span></h1></div>
- <nav class="tabs"><a href="./#live">실시간</a><a href="./#log">기록</a><a href="logs.html" class="on">주행 기록</a><a href="./#setup">설정</a><a href="architecture.html">구조</a></nav>
+ <nav class="tabs"><a href="./#live">실시간</a><a href="./#log">기록</a><a href="./#daq">DAQ 분석</a><a href="./#architecture">구조</a><a href="./#setup">설정</a></nav>
 
  <section class="card"><h3>팀 주행 기록 열기</h3><p>팀 저장소에서 받은 data 폴더를 선택하세요. 파일은 이 브라우저에서만 읽습니다.</p><input type="file" id="teamFiles" webkitdirectory multiple aria-label="주행 데이터 폴더"><p id="loadState" role="status"></p></section>
  <section class="card" id="energy" hidden><h3>세션별 에너지</h3><canvas id="ov" style="height:170px"></canvas>
