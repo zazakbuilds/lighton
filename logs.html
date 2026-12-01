@@ -35,10 +35,11 @@ a.btn,button{font:inherit;font-weight:700;border:0;background:var(--soft);color:
  <div class="top"><h1>LightOn <span>Pit</span></h1></div>
  <nav class="tabs"><a href="./#live">실시간</a><a href="./#log">기록</a><a href="logs.html" class="on">주행 기록</a><a href="./#setup">설정</a><a href="architecture.html">구조</a></nav>
 
- <section class="card"><h3>세션별 에너지</h3><canvas id="ov" style="height:170px"></canvas>
+ <section class="card"><h3>팀 주행 기록 열기</h3><p>팀 저장소에서 받은 data 폴더를 선택하세요. 파일은 이 브라우저에서만 읽습니다.</p><input type="file" id="teamFiles" webkitdirectory multiple aria-label="주행 데이터 폴더"><p id="loadState" role="status"></p></section>
+ <section class="card" id="energy" hidden><h3>세션별 에너지</h3><canvas id="ov" style="height:170px"></canvas>
   <p class="note">막대 = 세션에서 쓴 에너지(kWh). 2026년 8월 시험 주행(로거 + 에너지미터 정렬)과 FSK 내구(에너지미터만)예요.</p></section>
 
- <section class="card"><h3>세션</h3><div class="scroll"><table><thead><tr><th>날짜</th><th>시작</th><th>구분</th><th class="n">길이</th><th class="n">부하 시간</th><th class="n">에너지</th><th class="n">kWh/분</th><th class="n">최대 전력</th><th class="n">최대 전류</th><th>정렬</th></tr></thead><tbody id="list"></tbody></table></div>
+ <section class="card" id="sessionTable" hidden><h3>세션</h3><div class="scroll"><table><thead><tr><th>날짜</th><th>시작</th><th>구분</th><th class="n">길이</th><th class="n">부하 시간</th><th class="n">에너지</th><th class="n">kWh/분</th><th class="n">최대 전력</th><th class="n">최대 전류</th><th>정렬</th></tr></thead><tbody id="list"></tbody></table></div>
   <p class="note">부하 시간 = 전류가 5 A를 넘은 시간(타력 주행·정지는 빠짐). FSK 내구는 드라이버 교대 때 전원을 내려 드라이버별로 파일이 나뉘어요. 정렬: <b>정밀</b> 시계 오차를 데이터로 맞춤 · <b>보통</b> 시계 오차 6.7% 고정, 시차만 맞춤 · <b>불확실</b> 잔차 2초 초과 · <b>미터만</b> 로거 없음(대회 날). 로거 시계가 에너지미터보다 약 6.7% 느려 모두 미터 시각으로 다시 맞췄어요.</p></section>
 
  <section id="detail" hidden>
@@ -69,6 +70,7 @@ const CH=[
  {k:'rpm',l:'모터 회전수',u:'rpm',dp:0,est:1},{k:'tm',l:'모터 온도',u:'°C',dp:0,est:1},{k:'tb',l:'배터리 온도',u:'°C',dp:0,est:1}
 ];
 let IDX=[],cur=null,D=null,view=null;
+let files=new Map(), downloadUrl=null, selection=0;
 function ctx(cv,h){cv.style.height=h+'px';const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,W=Math.round(r.width*dpr),H=Math.round(h*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,r.width,h);x.font='11px Pretendard,system-ui,sans-serif';return [x,r.width]}
 
@@ -89,12 +91,12 @@ $('#list').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');
 /* 세션 하나 */
 async function open(s){
  cur=s;list();overview();history.replaceState(null,'','#'+s.id);
- const txt=await fetch(`data/${s.id}.csv`).then(r=>r.text());const rows=txt.trim().split('\n'),head=rows[0].split(',');
+ const selected=++selection; const file=files.get(`${s.id}.csv`); if(!file)return; const txt=await file.text(); if(selected!==selection)return;const rows=txt.trim().split('\n'),head=rows[0].split(',');
  const cols={};head.forEach(h=>cols[h]=new Float64Array(rows.length-1));
  for(let i=1;i<rows.length;i++){const v=rows[i].split(',');head.forEach((h,j)=>cols[h][i-1]=v[j]===''||v[j]==null?NaN:+v[j])}
  D={s,cols,n:rows.length-1};view=[cols.t[0],cols.t[D.n-1]];
  $('#detail').hidden=false;$('#dTitle').textContent=`${s.date} ${s.start} · ${s.kind}`;$('#dQ').textContent='정렬 '+s.quality;$('#dQ').className='q '+(s.quality==='불확실'?'x':'');
- $('#dSub').textContent=s.clock?`로거 시계 ${s.clock}% 느림 보정${s.rms!=null?` · 정렬 잔차 ${s.rms}초`:''}`:'';$('#dCsv').href=`data/${s.id}.csv`;$('#dCsv').setAttribute('download',`lighton_${s.id}.csv`);
+ $('#dSub').textContent=s.clock?`로거 시계 ${s.clock}% 느림 보정${s.rms!=null?` · 정렬 잔차 ${s.rms}초`:''}`:'';if(downloadUrl) URL.revokeObjectURL(downloadUrl); downloadUrl=URL.createObjectURL(file); $('#dCsv').href=downloadUrl;$('#dCsv').setAttribute('download',`lighton_${s.id}.csv`);
  const P=cols.P,I=cols.I;let pa=0,na=0;for(let i=0;i<D.n;i++)if(Math.abs(I[i])>5){pa+=P[i];na++}
  const st=[['에너지',s.kwh.toFixed(2),'kWh'],['기록 길이',s.min.toFixed(1),'분'],['부하 중 평균 전력',na?(pa/na).toFixed(1):'—','kW'],['최대 전력',s.pmax.toFixed(1),'kW'],['최대 전류',Math.round(s.imax),'A'],['부하 시간 (|I|>5A)',s.drive_min.toFixed(1),'분']];
  $('#dStats').innerHTML=st.map(([l,v,u])=>`<div class="stat"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
@@ -179,8 +181,24 @@ function hook(cv){
   tip.style.left=Math.min(innerWidth-tip.offsetWidth-10,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';charts()});
  cv.addEventListener('mouseleave',()=>{hov=null;ggI=null;$('#tip').hidden=true;charts()});
 }
-addEventListener('resize',()=>{overview();if(D)charts()});
-fetch('data/index.json').then(r=>r.json()).then(d=>{IDX=d;list();overview();const h=location.hash.slice(1),s=IDX.find(x=>x.id===h)||IDX.find(x=>x.id==='2026-08-15_155224');if(s)open(s)});
+addEventListener('resize',()=>{if(IDX.length)overview();if(D)charts()});
+$('#teamFiles').addEventListener('change',async e=>{
+ const picked=Array.from(e.target.files), version=++selection;
+ files=new Map(); IDX=[]; D=null; cur=null; view=null;
+ if(downloadUrl) URL.revokeObjectURL(downloadUrl); downloadUrl=null;
+ for(const id of ['#detail','#energy','#sessionTable']) $(id).hidden=true;
+ try {
+  const index=picked.find(f=>f.name==='index.json'); if(!index) throw Error();
+  const folder=index.webkitRelativePath.slice(0,-index.name.length);
+  const local=new Map(picked.filter(f=>f.webkitRelativePath===folder+f.name).map(f=>[f.name,f]));
+  const records=JSON.parse(await index.text()); if(version!==selection)return;
+  if(!Array.isArray(records))throw Error();
+  IDX=records.filter(s=>s && typeof s.id==='string' && local.has(s.id+'.csv'));
+  if(!IDX.length)throw Error(); files=local;
+  $('#energy').hidden=false; $('#sessionTable').hidden=false;
+  $('#loadState').textContent=IDX.length+'개 세션을 열었습니다.'; list(); overview();
+ } catch { if(version===selection)$('#loadState').textContent='index.json과 세션 CSV가 함께 있는 data 폴더를 선택하세요.'; }
+});
 }
 </script>
 </body></html>
