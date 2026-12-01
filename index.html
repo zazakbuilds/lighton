@@ -87,10 +87,40 @@ pre.log .f{color:var(--red)}
 @media(max-width:520px){.wrap{padding:12px}.tile{padding:14px}.tile.big{grid-column:span 2}}
 
 #daqView .card{margin:14px 0;background:var(--bg)}#daqView .inputs,#daqView .bar,#daqView .charttop{display:flex;gap:12px;align-items:end;flex-wrap:wrap}#daqView .charttop{justify-content:space-between;align-items:center}#daqView label{display:grid;gap:5px;font-size:13px;color:var(--mute)}#daqView .chart{display:block;width:100%;height:260px}#daqView #readout{color:var(--blue);font-variant-numeric:tabular-nums}#daqView .notes{white-space:pre-wrap;max-height:180px;overflow:auto}#daqView .seg{flex-wrap:wrap}#daqView .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002}#daqView .primary{background:var(--blue);color:white}#daqView [hidden],#daqView[hidden]{display:none!important}#daqView footer{margin:16px 0;font-size:12px;color:var(--mute)}#daqView footer a{color:inherit}#daqView #pickers{margin-top:12px}#daqView h2{font-size:18px;margin:0 0 12px}#daqView input,#daqView select{max-width:100%}@media(max-width:600px){#daqView .inputs>*{width:100%}#daqView .chart{height:200px}.tabs{overflow-x:auto}.tabs a{white-space:nowrap}}
+
+.wrap{display:grid;grid-template-columns:clamp(190px,18vw,275px) minmax(0,1fr);align-items:start;gap:24px;max-width:1880px;padding:12px 20px 32px}
+.sidebar{position:sticky;top:12px;min-height:calc(100dvh - 24px);border:1px solid var(--line);border-radius:22px;padding:20px 14px}
+.brand{padding:0 12px 22px;font-size:22px;font-weight:800;letter-spacing:-.04em}
+.brand span{color:var(--blue)}
+.sidebar .tabs{flex-direction:column;margin:0;border:0}
+.sidebar .tabs a{margin:0;border:0;border-radius:12px;padding:13px 15px}
+.sidebar .tabs a:hover{background:var(--soft)}
+.sidebar .tabs a.on{color:var(--blue);background:var(--bluebg)}
+.sidebar a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.workspace{min-width:0}
+.top h1{font-size:clamp(24px,2.2vw,34px)}
+@media(min-width:1100px){
+ #daqView:has(#plot:not([hidden])){display:grid;grid-template-columns:minmax(245px,.9fr) minmax(0,2.6fr);align-items:start;gap:16px}
+ #daqView .daqControls .inputs{align-items:stretch;flex-direction:column}
+ #daqView .daqResults .card:first-child{margin-top:0}
+ #daqView .chart{height:clamp(300px,43vh,500px)}
+}
+@media(max-width:800px){
+ .wrap{display:block;padding:12px}
+ .sidebar{position:static;min-height:auto;padding:0;border:0;margin-bottom:16px}
+ .brand{padding:0 0 8px}
+ .sidebar .tabs{flex-direction:row;overflow-x:auto}
+ .sidebar .tabs a{white-space:nowrap;padding:10px 12px}
+}
 </style></head><body>
 <div class="wrap">
- <div class="top">
-  <h1>LightOn <span>Pit</span></h1>
+ <aside class="sidebar">
+  <div class="brand">LightOn <span>Pit</span></div>
+ <nav class="tabs" aria-label="주 메뉴"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="#daq" data-v="daq">DAQ 분석</a><a href="#architecture" data-v="architecture">구조</a><a href="#setup" data-v="setup">설정</a></nav>
+ </aside>
+ <main class="workspace">
+ <header class="top">
+  <h1 id="viewTitle">실시간</h1>
   <div class="seg" id="modeSeg"><button data-mode="ev">유인</button><button data-mode="auto">자율</button></div>
   <button class="pill" id="wsBtn"><span class="dot" id="wsDot"></span><span id="wsTxt">차 컴퓨터</span></button>
   <button class="pill" id="serBtn"><span class="dot" id="serDot"></span><span id="serTxt">수신기 연결</span></button>
@@ -98,16 +128,16 @@ pre.log .f{color:var(--red)}
   <button class="pill" id="demoBtn"><span class="dot" id="demoDot"></span><span>데모</span></button>
   <button class="pill rec recpill" id="recBtn" title="녹화 시작"><span class="rd"></span><span id="recTxt">녹화</span></button>
   <button class="pill" id="fgBtn" title="센서·경로 디버깅은 Foxglove에서">Foxglove ↗</button>
- </div>
- <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="#daq" data-v="daq">DAQ 분석</a><a href="#architecture" data-v="architecture">구조</a><a href="#setup" data-v="setup">설정</a></nav>
+ </header>
  <div id="main"></div>
  <section id="architectureView" aria-label="시스템 구조" hidden></section>
  <div id="player" hidden></div>
-<section id="daqView" aria-label="DAQ 분석" hidden><div class="seg" id="tabs"><button data-mode="record" aria-pressed="true">로그 분석</button><button data-mode="live" aria-pressed="false">피트 실시간</button><button data-mode="server" aria-pressed="false">팀 DAQ 서버</button></div>
+<section id="daqView" aria-label="DAQ 분석" hidden><div class="daqControls"><div class="seg" id="tabs"><button data-mode="record" aria-pressed="true">로그 분석</button><button data-mode="live" aria-pressed="false">피트 실시간</button><button data-mode="server" aria-pressed="false">팀 DAQ 서버</button></div>
 <section class="card" id="record"><h2>주행 파일</h2><div class="inputs"><label>라이트온 주행 CSV · DAQ 시계열 JSON<input type="file" id="file" accept=".csv,.json"></label><label>팀 세션 폴더<input id="teamDir" type="file" webkitdirectory multiple></label><label id="teamChoice" hidden>세션<select id="teamSession"></select></label><button id="pitReview">현재 녹화 분석</button><button id="sample">합성 예제로 보기</button></div></section>
 <section class="card" id="live" hidden><h2>차량 수신 채널</h2><p class="note">상단의 수신기 연결 또는 차 컴퓨터로 들어오는 값을 표시합니다.</p></section>
 <section class="card" id="server" hidden><h2>팀 DAQ 세션</h2><form id="apiForm" class="inputs"><label>로그인한 팀 DAQ 서버 주소<input id="origin" type="url" placeholder="https://팀-DAQ-서버" required></label><button class="primary">세션 불러오기</button></form><div class="bar" id="pickers" hidden><label>세션<select id="session"></select></label><label>서버 채널<select id="remoteChannel"></select></label></div></section>
-<p class="note" role="status" id="status">주행 파일을 선택하거나 합성 예제를 열어보세요.</p><section class="card" id="plot" hidden><div class="charttop"><h2 id="title">시계열</h2><label>표시 채널<select id="channel"></select></label></div><canvas class="chart" id="chart" aria-label="선택한 채널의 시계열 그래프"></canvas><output id="readout"></output></section><section class="card" id="eventPanel" hidden><h2>랩 · 이벤트</h2><div class="notes" id="notes"></div></section></section>
+<p class="note" role="status" id="status">주행 파일을 선택하거나 합성 예제를 열어보세요.</p></div><div class="daqResults"><section class="card" id="plot" hidden><div class="charttop"><h2 id="title">시계열</h2><label>표시 채널<select id="channel"></select></label></div><canvas class="chart" id="chart" aria-label="선택한 채널의 시계열 그래프"></canvas><output id="readout"></output></section><section class="card" id="eventPanel" hidden><h2>랩 · 이벤트</h2><div class="notes" id="notes"></div></section></div></section>
+ </main>
 </div>
 <div class="toast" id="toast"></div>
 <script src="peerjs.min.js"></script>
@@ -485,7 +515,12 @@ function vSetup(){
 let rq=0;
 function render(){
  const sy=scrollY;$('#main').innerHTML=((view==='daq'||view==='architecture')?'':({live:vLive,log:vLog,setup:vSetup})[view]());$('#daqView').hidden=view!=='daq';const guide=$('#architectureView');guide.hidden=view!=='architecture';if(!guide.hidden)import('./architecture.js').then(m=>m.mountArchitecture(guide));trkAt=0;rawN=-1;
- $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);update();
+ for(const link of $$('.tabs a')){
+  const active=link.dataset.v===view;
+  link.classList.toggle('on',active);
+  if(active){link.setAttribute('aria-current','page');$('#viewTitle').textContent=link.textContent}
+  else link.removeAttribute('aria-current');
+ }scrollTo(0,sy);update();
  const pl=$('#player');if(pl){pl.hidden=view!=='log';if(view==='log')window.LOPlayer?.show()}
 }
 // 받은 줄은 바로 상태에 반영, 그리기는 한 프레임에 한 번
