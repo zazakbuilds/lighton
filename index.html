@@ -103,11 +103,11 @@ pre.log .f{color:var(--red)}
  <div id="main"></div>
  <section id="architectureView" aria-label="시스템 구조" hidden></section>
  <div id="player" hidden></div>
-<section id="daqView" aria-label="DAQ 분석" hidden><div class="seg" id="tabs"><button data-mode="record" aria-pressed="true">로그 분석</button><button data-mode="live" aria-pressed="false">Monolith 실시간</button><button data-mode="server" aria-pressed="false">팀 DAQ 서버</button></div>
-<section class="card" id="record"><h2>주행 파일</h2><div class="inputs"><label>Monolith .log · .jsonl / LightOn DAQ 시계열 .json<input type="file" id="file" accept=".log,.jsonl,.json"></label><button id="sample">합성 예제로 보기</button></div></section>
-<section class="card" id="live" hidden><h2>Monolith 수신</h2><form id="broker" class="inputs"><label>팀 브로커 주소<input id="wss" required placeholder="wss://팀-브로커/mqtt"></label><label>장치 이름<input id="device" required autocomplete="off"></label><label>장치 키<input type="password" id="key" autocomplete="off"></label><button class="primary">수신 시작</button><button type="button" id="disconnect">연결 종료</button></form></section>
+<section id="daqView" aria-label="DAQ 분석" hidden><div class="seg" id="tabs"><button data-mode="record" aria-pressed="true">로그 분석</button><button data-mode="live" aria-pressed="false">피트 실시간</button><button data-mode="server" aria-pressed="false">팀 DAQ 서버</button></div>
+<section class="card" id="record"><h2>주행 파일</h2><div class="inputs"><label>라이트온 주행 CSV · DAQ 시계열 JSON<input type="file" id="file" accept=".csv,.json"></label><label>팀 세션 폴더<input id="teamDir" type="file" webkitdirectory multiple></label><label id="teamChoice" hidden>세션<select id="teamSession"></select></label><button id="pitReview">현재 녹화 분석</button><button id="sample">합성 예제로 보기</button></div></section>
+<section class="card" id="live" hidden><h2>차량 수신 채널</h2><p class="note">상단의 수신기 연결 또는 차 컴퓨터로 들어오는 값을 표시합니다.</p></section>
 <section class="card" id="server" hidden><h2>팀 DAQ 세션</h2><form id="apiForm" class="inputs"><label>로그인한 팀 DAQ 서버 주소<input id="origin" type="url" placeholder="https://팀-DAQ-서버" required></label><button class="primary">세션 불러오기</button></form><div class="bar" id="pickers" hidden><label>세션<select id="session"></select></label><label>서버 채널<select id="remoteChannel"></select></label></div></section>
-<p class="note" role="status" id="status">주행 파일을 선택하거나 합성 예제를 열어보세요.</p><section class="card" id="plot" hidden><div class="charttop"><h2 id="title">시계열</h2><label>표시 채널<select id="channel"></select></label></div><canvas class="chart" id="chart" aria-label="선택한 채널의 시계열 그래프"></canvas><output id="readout"></output></section><section class="card" id="eventPanel" hidden><h2>이벤트 · CAN</h2><div class="notes" id="notes"></div></section><footer>Monolith V2 protocol · <a href="https://github.com/luftaquila/monolith">luftaquila/monolith</a>　 DAQ API · <a href="https://github.com/LightOn-LEF-27/LightOnWeb">LightOnWeb</a></footer></section>
+<p class="note" role="status" id="status">주행 파일을 선택하거나 합성 예제를 열어보세요.</p><section class="card" id="plot" hidden><div class="charttop"><h2 id="title">시계열</h2><label>표시 채널<select id="channel"></select></label></div><canvas class="chart" id="chart" aria-label="선택한 채널의 시계열 그래프"></canvas><output id="readout"></output></section><section class="card" id="eventPanel" hidden><h2>랩 · 이벤트</h2><div class="notes" id="notes"></div></section></section>
 </div>
 <div class="toast" id="toast"></div>
 <script src="peerjs.min.js"></script>
@@ -223,6 +223,7 @@ function ingest(d,raw){
  for(const [k,v] of Object.entries(d)){const h=S.hist[k];if(h){h.push([now,v]);if(h.length>3000)h.shift()}}
  if(S.cur.vmax!=null&&S.cur.vmin!=null){const dl=(S.cur.vmax-S.cur.vmin)*1000;S.cur.delta=dl;S.hist.delta.push([now,dl]);if(S.hist.delta.length>3000)S.hist.delta.shift()}
  if(REC.on){S.rec.push({t:new Date(now).toISOString(),driver:REC.driver,kind:REC.kind,session:REC.id,...d});REC.rows++;if(S.rec.length>400000)S.rec.shift()}
+ window.dispatchEvent(new CustomEvent('lighton:frame',{detail:{time:now,values:d}}));
  broadcast();
 }
 
@@ -557,7 +558,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(!$('#sheet'))return;if(e.key==='Escape'){closeSheet();return}
  if(/^[1-9]$/.test(e.key)){const d=cfg.drivers[+e.key-1];if(!d)return;e.preventDefault();if(SH.mode==='swap'){if(d===REC.driver)return;recStop()}SH.drv=d;recStart()}},true);
 drvOpts();
-window.LO={rec:()=>S.rec,snap:f=>snapshot(f)};
+window.LO={channels:[...CH,...AX],history:()=>S.hist,rec:()=>S.rec,snap:f=>snapshot(f)};
 /* ---------- 모드 ---------- */
 function setMode(m){cfg.mode=m;saveCfg();$$('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));broadcast(true);render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ms]');if(!b)return;cfg.autoMission=b.dataset.ms;saveCfg();SIM=null;VIZ=null;render()});
