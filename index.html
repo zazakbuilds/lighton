@@ -112,6 +112,10 @@ pre.log .f{color:var(--red)}
  .sidebar .tabs{flex-direction:row;overflow-x:auto}
  .sidebar .tabs a{white-space:nowrap;padding:10px 12px}
 }
+#daqView .cursor-values{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#daqView .cursor-values span{background:var(--soft);border-radius:8px;padding:6px 10px;font-variant-numeric:tabular-nums}
+#daqView #chart{cursor:crosshair}
+#daqView #readout+button{margin-left:8px}
 </style></head><body>
 <div class="wrap">
  <aside class="sidebar">
@@ -724,5 +728,5 @@ route();
 </script>
 <script src="autoviz.js"></script>
 <script src="player.js"></script>
-<script type="module" src="daq.js?v=lighton-pit-1"></script>
+<script type="module" src="daq.js?v=shared-cursor-1"></script>
 </body></html>
