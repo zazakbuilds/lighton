@@ -99,8 +99,9 @@ pre.log .f{color:var(--red)}
   <button class="pill rec recpill" id="recBtn" title="녹화 시작"><span class="rd"></span><span id="recTxt">녹화</span></button>
   <button class="pill" id="fgBtn" title="센서·경로 디버깅은 Foxglove에서">Foxglove ↗</button>
  </div>
- <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="logs.html">주행 기록</a><a href="#daq" data-v="daq">DAQ 분석</a><a href="architecture.html">구조</a><a href="#setup" data-v="setup">설정</a></nav>
+ <nav class="tabs"><a href="#live" data-v="live">실시간</a><a href="#log" data-v="log">기록</a><a href="#daq" data-v="daq">DAQ 분석</a><a href="#architecture" data-v="architecture">구조</a><a href="#setup" data-v="setup">설정</a></nav>
  <div id="main"></div>
+ <section id="architectureView" aria-label="시스템 구조" hidden></section>
  <div id="player" hidden></div>
 <section id="daqView" aria-label="DAQ 분석" hidden><div class="seg" id="tabs"><button data-mode="record" aria-pressed="true">로그 분석</button><button data-mode="live" aria-pressed="false">Monolith 실시간</button><button data-mode="server" aria-pressed="false">팀 DAQ 서버</button></div>
 <section class="card" id="record"><h2>주행 파일</h2><div class="inputs"><label>Monolith .log · .jsonl / LightOn DAQ 시계열 .json<input type="file" id="file" accept=".log,.jsonl,.json"></label><button id="sample">합성 예제로 보기</button></div></section>
@@ -482,7 +483,7 @@ function vSetup(){
 }
 let rq=0;
 function render(){
- const sy=scrollY;$('#main').innerHTML=(view==='daq'?'':({live:vLive,log:vLog,setup:vSetup})[view]());$('#daqView').hidden=view!=='daq';trkAt=0;rawN=-1;
+ const sy=scrollY;$('#main').innerHTML=((view==='daq'||view==='architecture')?'':({live:vLive,log:vLog,setup:vSetup})[view]());$('#daqView').hidden=view!=='daq';const guide=$('#architectureView');guide.hidden=view!=='architecture';if(!guide.hidden)import('./architecture.js').then(m=>m.mountArchitecture(guide));trkAt=0;rawN=-1;
  $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));scrollTo(0,sy);update();
  const pl=$('#player');if(pl){pl.hidden=view!=='log';if(view==='log')window.LOPlayer?.show()}
 }
@@ -490,7 +491,7 @@ function render(){
 function soft(){if(view!=='live'||rq)return;rq=requestAnimationFrame(()=>{rq=0;update()})}
 setInterval(()=>{if(view==='live'){const r=$('[data-run]');if(S.lapStart!=null&&r)r.textContent=fmtLap((Date.now()-S.lapStart)/1000);soft()}},250);
 addEventListener('resize',soft);
-function route(){const h=location.hash.slice(1);view=['live','log','setup','daq'].includes(h)?h:'live';render()}
+function route(){const h=location.hash.slice(1);view=['live','log','setup','daq','architecture'].includes(h)?h:'live';render()}
 addEventListener('hashchange',route);
 
 /* ---------- 시리얼 (Web Serial) ---------- */
